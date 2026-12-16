@@ -19,6 +19,7 @@ import (
 
 	"github.com/goragodwiriya/editor/internal/clip"
 	"github.com/goragodwiriya/editor/internal/config"
+	"github.com/goragodwiriya/editor/internal/encode"
 	"github.com/goragodwiriya/editor/internal/library"
 	"github.com/goragodwiriya/editor/internal/pdf"
 )
@@ -214,6 +215,11 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		return file, nil
 	case "app.openConfig":
 		return true, reveal(a.store.Dir, true)
+	case "app.openPlugins":
+		if err := os.MkdirAll(a.pluginsDir(), 0o755); err != nil {
+			return nil, fail("err.save", err.Error())
+		}
+		return true, reveal(a.pluginsDir(), true)
 	case "app.exportPrefs":
 		var e config.Export
 		raw, _ := json.Marshal(payload["export"])
@@ -292,6 +298,31 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 			return nil, fail("err.clipboard", err.Error())
 		}
 		return true, nil
+
+	case "file.mkdir":
+		return a.mkdir(p.str("path"), p.bool("unique"))
+	case "file.size":
+		return a.encodedSize(p)
+	case "file.encode":
+		return a.encodeOnly(p)
+	case "dlg.folder":
+		return a.pickFolder(p.str("title"), p.str("dir"))
+	case "lib.exif":
+		path := p.str("path")
+		if !a.canRead(path) {
+			return nil, fail("err.not_allowed")
+		}
+		meta, ok, err := library.ReadMeta(path)
+		if err != nil {
+			return nil, fail("err.missing", path)
+		}
+		return map[string]any{"found": ok, "meta": meta}, nil
+	case "net.fetch":
+		return fetchImage(p.str("url"))
+	case "app.plugins":
+		return a.plugins(), nil
+	case "font.google":
+		return a.googleFont(p.str("family"))
 
 	case "tpl.list":
 		return a.store.Templates(), nil
@@ -453,8 +484,8 @@ func (a *App) pickFiles(title string, multiple bool) (any, error) {
 	opts := runtime.OpenDialogOptions{
 		Title: title,
 		Filters: []runtime.FileFilter{{
-			DisplayName: "Images (*.jpg, *.png, *.webp, *.gif, *.bmp)",
-			Pattern:     "*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp;*.JPG;*.JPEG;*.PNG;*.WEBP",
+			DisplayName: "Images (*.jpg, *.png, *.webp, *.avif, *.gif, *.bmp)",
+			Pattern:     "*.jpg;*.jpeg;*.png;*.webp;*.avif;*.gif;*.bmp;*.JPG;*.JPEG;*.PNG;*.WEBP;*.AVIF",
 		}},
 	}
 	var files []string
@@ -484,7 +515,7 @@ func (a *App) pickFiles(title string, multiple bool) (any, error) {
 
 // ── saving ──────────────────────────────────────────────────────────────────
 
-var extensions = map[string]string{"jpg": ".jpg", "png": ".png", "pdf": ".pdf"}
+var extensions = map[string]string{"jpg": ".jpg", "png": ".png", "pdf": ".pdf", "webp": ".webp", "avif": ".avif"}
 
 // save writes a finished picture. With ask (or no path) a save dialog opens
 // in the folder of the suggested path; otherwise the file goes exactly there,
@@ -499,8 +530,14 @@ func (a *App) save(p args) (any, error) {
 	if err != nil || len(data) == 0 {
 		return nil, fail("err.bad_request")
 	}
-	if format == "pdf" {
+	switch format {
+	case "pdf":
 		if data, err = pdf.FromJPEG(data, p.str("pdfPage")); err != nil {
+			return nil, fail("err.save", err.Error())
+		}
+	case "webp", "avif":
+		// The page sends a PNG: its webview cannot write these formats.
+		if data, err = encode.FromPNG(data, format, p.int("quality")); err != nil {
 			return nil, fail("err.save", err.Error())
 		}
 	}
@@ -623,6 +660,16 @@ func (p args) str(key string) string {
 		return strings.TrimSpace(v)
 	}
 	return ""
+}
+
+func (p args) int(key string) int {
+	switch v := p[key].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
 }
 
 func (p args) bool(key string) bool {

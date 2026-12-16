@@ -74,6 +74,10 @@ func newAssetHandler(app *App, files embed.FS) (http.Handler, error) {
 			app.serveFile(w, r)
 		case r.URL.Path == "/thumb":
 			app.serveThumb(w, r)
+		case strings.HasPrefix(r.URL.Path, "/plugins/"):
+			app.servePlugin(w, r)
+		case strings.HasPrefix(r.URL.Path, "/gfont/"):
+			app.serveFont(w, r)
 		case strings.HasPrefix(r.URL.Path, "/assets/"):
 			w.Header().Set("Cache-Control", "no-cache")
 			fileServer.ServeHTTP(w, r)

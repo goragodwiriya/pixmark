@@ -269,7 +269,8 @@ func (s *Store) DeleteTemplate(id string) error {
 	return nil
 }
 
-// ImagePaths lists the files the image layers of a template point at.
+// ImagePaths lists the files the image layers (and an image watermark) of a
+// template point at.
 func (t Template) ImagePaths() []string {
 	var layers []struct {
 		Type string `json:"type"`
@@ -280,7 +281,7 @@ func (t Template) ImagePaths() []string {
 	}
 	var out []string
 	for _, l := range layers {
-		if l.Type == "image" && l.Src != "" {
+		if (l.Type == "image" || l.Type == "watermark") && l.Src != "" && !strings.HasPrefix(l.Src, "data:") {
 			out = append(out, l.Src)
 		}
 	}

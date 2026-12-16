@@ -2,73 +2,33 @@
 
 import { app, call, loadState, isDesktop, onEvent } from './api.js';
 import { t, translate, lang } from './i18n.js';
-import { $, $$, toast, toastError, confirmDialog } from './ui.js';
-import { basename, blobToDataURL } from './util.js';
-import { loadFonts } from './fonts.js';
-import { doc, events, openDoc, isDirty, undo, redo, canUndo, canRedo, selected, removeLayer, duplicateLayer, moveLayer, select, commit } from './editor/doc.js';
+import { $, $$, toast, toastError, modal } from './ui.js';
+import { blobToDataURL, escapeHtml } from './util.js';
+import { loadFonts, loadUsedGoogleFonts, setFontGroupLabels } from './fonts.js';
+import {
+  doc, events, isDirty, undo, redo, canUndo, canRedo, selected, removeLayer, duplicateLayer, moveLayer, select, commit,
+  translateLayer,
+} from './editor/doc.js';
 import { view, viewEvents } from './editor/view.js';
+import { tool, setTool, toolEvents, settings, setSetting } from './editor/tools.js';
 import { initTextEditor, isEditing, commitEdit, startEdit } from './editor/text-edit.js';
-import { addText, addDate, placeImage, rotateBase, applyCrop } from './editor/actions.js';
-import { loadImage } from './editor/images.js';
+import { addText, addDate, placeImage, rotateBase, applyCrop, smartCopyCanvas } from './editor/actions.js';
+import {
+  openPath, openBlob, openDialog, pickImages, openUrl, openCamera, pastePicture, pasteFromClipboard, confirmDiscard,
+} from './editor/open.js';
+import { previewEvents } from './editor/preview.js';
+import { loadPlugins } from './editor/plugins.js';
 import { initLibrary, linkFolder, refreshLibrary } from './panels/library.js';
-import { initProps } from './panels/props.js';
-import { initTemplates } from './panels/templates.js';
-import { saveDialog, copyPicture } from './dialogs/save.js';
+import { initRail, showPanel, currentPanel } from './panels/rail.js';
+import './panels/doc-panels.js';
+import './panels/develop-panels.js';
+import './panels/object-panels.js';
+import { saveDialog, copyCanvas } from './dialogs/save.js';
+import { openBatch } from './dialogs/batch.js';
 
-// ── opening ────────────────────────────────────────────────────────────────
-
-async function confirmDiscard() {
-  if (isEditing()) commitEdit();
-  if (!isDirty()) return true;
-  return confirmDialog(t('open.discard'), { ok: t('open.discard_ok'), danger: true });
-}
-
-/** Open a file as the base picture. */
-export async function openPath(path, version = 0) {
-  if (!(await confirmDiscard())) return;
-  try {
-    const entry = await call('file.opened', { path });
-    const img = await loadImage(path, entry.mod || version);
-    openDoc({ base: img, width: img.naturalWidth, height: img.naturalHeight, path, name: basename(path), mod: entry.mod });
-    refreshLibrary();
-  } catch (err) { toastError(err); }
-}
-
-/** Open a picture that has no file (pasted, or picked in the browser). */
-async function openBlob(blob, name) {
-  if (!(await confirmDiscard())) return;
-  try {
-    const url = await blobToDataURL(blob);
-    const img = await loadImage(url);
-    openDoc({ base: img, width: img.naturalWidth, height: img.naturalHeight, path: '', name: name || t('open.pasted_name') });
-  } catch (err) { toastError(err); }
-}
-
-async function openDialog() {
-  if (app.mode === 'serve') return $('#fileInput').click();
-  try {
-    const [path] = await call('file.pick', { title: t('top.open') });
-    if (path) openPath(path);
-  } catch (err) { toastError(err); }
-}
-
-async function pickAndPlace() {
-  if (!doc.open) return;
-  if (app.mode === 'serve') {
-    const input = $('#fileInput');
-    input.dataset.place = '1';
-    return input.click();
-  }
-  try {
-    const paths = await call('file.pick', { title: t('tool.image'), multiple: true });
-    let i = 0;
-    for (const path of paths) {
-      const c = view.visibleCentre();
-      await placeImage(path, { at: { x: c.x + i * 24, y: c.y + i * 24 } });
-      i++;
-    }
-  } catch (err) { toastError(err); }
-}
+// The order of the rail: imports above register panels in file order, so
+// the rail is sorted here into the order people use them.
+const RAIL_ORDER = ['layers', 'crop', 'adjust', 'enhance', 'filters', 'effects', 'text', 'image', 'shapes', 'lines', 'annotate', 'draw', 'watermark', 'background', 'stamps', 'export', 'history', 'info', 'ai'];
 
 // ── drop and paste ─────────────────────────────────────────────────────────
 
@@ -106,21 +66,21 @@ function wireFileDrop() {
   });
 }
 
+let pasteNew = false;
+
 function wirePaste() {
   document.addEventListener('paste', async (e) => {
     const target = e.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if ($('#modalRoot').children.length) return;
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
     if (!item) return;
     e.preventDefault();
     const blob = item.getAsFile();
     if (!blob) return;
-    if (doc.open) {
-      const url = await blobToDataURL(blob);
-      placeImage(url, { name: t('layer.pasted') }).catch(toastError);
-    } else {
-      openBlob(blob);
-    }
+    const forceNew = pasteNew;
+    pasteNew = false;
+    pastePicture(blob, { forceNew });
   });
 
   $('#fileInput').addEventListener('change', async (e) => {
@@ -128,10 +88,15 @@ function wirePaste() {
     const file = input.files[0];
     const place = input.dataset.place;
     delete input.dataset.place;
+    if (place === 'return') return; // pickImages reads it
+    const files = [...input.files];
     input.value = '';
     if (!file) return;
-    if (place && doc.open) placeImage(await blobToDataURL(file), { name: file.name }).catch(toastError);
-    else openBlob(file, file.name);
+    if (place && doc.open) {
+      for (const f of files) await placeImage(await blobToDataURL(f), { name: f.name }).catch(toastError);
+    } else {
+      openBlob(file, file.name);
+    }
   });
 }
 
@@ -141,14 +106,20 @@ const nudge = (() => {
   let timer = 0;
   return (dx, dy) => {
     const l = selected();
-    if (!l || l.locked) return;
-    l.cx += dx;
-    l.cy += dy;
+    if (!l || l.locked || l.type === 'watermark') return;
+    translateLayer(l, dx, dy);
     events.emit('change', l);
     clearTimeout(timer);
     timer = setTimeout(() => commit('nudge'), 500);
   };
 })();
+
+const TOOL_KEYS = { v: 'select', t: 'text', u: 'shape', a: 'line', l: 'line', n: 'note', b: 'draw', e: 'erase', i: 'picker', c: 'crop' };
+
+async function smartCopy() {
+  if (!doc.open) return;
+  try { await copyCanvas(await smartCopyCanvas()); } catch (err) { toastError(err); }
+}
 
 function wireKeyboard() {
   document.addEventListener('keydown', (e) => {
@@ -159,21 +130,22 @@ function wireKeyboard() {
     const key = e.key.toLowerCase();
 
     if (mod && key === 's') { e.preventDefault(); return saveDialog(); }
+    if (mod && key === 'e') { e.preventDefault(); return showPanel('export', { user: true }); }
     if (mod && key === 'o') { e.preventDefault(); return openDialog(); }
     if (typing) return;
     if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
     if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) { e.preventDefault(); return redo(); }
-    if (mod && e.shiftKey && key === 'c') { e.preventDefault(); return copyPicture(); }
+    if (mod && key === 'c') { e.preventDefault(); return smartCopy(); }
+    if (mod && key === 'v' && e.shiftKey) { pasteNew = true; setTimeout(() => { pasteNew = false; }, 800); return; }
     if (!doc.open) return;
 
     if (view.cropping) {
-      if (e.key === 'Enter') { e.preventDefault(); applyCrop(); }
-      if (e.key === 'Escape') { e.preventDefault(); view.cancelCrop(); }
-      return;
+      if (e.key === 'Enter') { e.preventDefault(); applyCrop().then(() => setTool('select')); return; }
+      if (e.key === 'Escape') { e.preventDefault(); view.cancelCrop(); return; }
     }
     const l = selected();
     if (mod && key === 'd' && l) { e.preventDefault(); duplicateLayer(l.id); return; }
-    if (mod && (key === '0')) { e.preventDefault(); view.fit(); return; }
+    if (mod && key === '0') { e.preventDefault(); view.fit(); return; }
     if (mod && (key === '=' || key === '+')) { e.preventDefault(); view.zoomBy(1.25); return; }
     if (mod && key === '-') { e.preventDefault(); view.zoomBy(0.8); return; }
     if (mod) return;
@@ -182,36 +154,121 @@ function wireKeyboard() {
       case 'Delete':
       case 'Backspace':
         if (l) { e.preventDefault(); removeLayer(l.id); }
-        break;
+        return;
       case 'Escape':
-        if (l) select(null);
-        break;
+        if (tool() !== 'select') setTool('select');
+        else if (l) select(null);
+        return;
       case 'Enter':
         if (l && l.type === 'text') { e.preventDefault(); startEdit(l.id); }
-        break;
+        return;
       case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown': {
-        if (!l) break;
+        if (!l) return;
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
         nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
-        break;
+        return;
       }
-      case ']': if (l) moveLayer(l.id, 'up'); break;
-      case '[': if (l) moveLayer(l.id, 'down'); break;
-      case 't': case 'T': e.preventDefault(); addText(); break;
-      case '0': view.fit(); break;
+      case ']': if (l) moveLayer(l.id, 'up'); return;
+      case '[': if (l) moveLayer(l.id, 'down'); return;
+      case '+': case '=': view.zoomBy(1.25); return;
+      case '-': view.zoomBy(0.8); return;
+      case '0': view.fit(); return;
+      case '1': view.zoomTo(1); return;
+      case '\\': if (!e.repeat) setCompare(true); return;
     }
+    if (TOOL_KEYS[key]) {
+      e.preventDefault();
+      if (key === 't' && tool() === 'text') return addText();
+      setTool(TOOL_KEYS[key]);
+      return;
+    }
+    if (key === 'g') view.toggleAid('grid');
+    else if (key === 'r') view.toggleAid('rulers');
+    else if (key === 'm') view.toggleAid('nav');
+    else if (key === 'f') toggleFullscreen();
+    else if (key === 'd') addDate();
   });
+  document.addEventListener('keyup', (e) => { if (e.key === '\\') setCompare(false); });
+}
+
+// ── view aids ──────────────────────────────────────────────────────────────
+
+function setCompare(on) {
+  view.setCompare(on);
+  $('#btnCompare').classList.toggle('active', on);
+}
+
+let fullscreen = false;
+async function toggleFullscreen() {
+  fullscreen = !fullscreen;
+  document.body.classList.toggle('fullscreen', fullscreen);
+  const rt = window.runtime;
+  try {
+    if (rt?.WindowFullscreen) { fullscreen ? rt.WindowFullscreen() : rt.WindowUnfullscreen(); }
+    else if (fullscreen) await document.documentElement.requestFullscreen?.();
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* not allowed */ }
+  $('#btnFullscreen').classList.toggle('active', fullscreen);
+  requestAnimationFrame(() => view.fit());
+}
+
+function wireViewAids() {
+  const show = (aids) => {
+    $('#btnGrid').classList.toggle('active', !!aids.grid);
+    $('#btnRulers').classList.toggle('active', !!aids.rulers);
+    $('#btnNav').classList.toggle('active', !!aids.nav);
+  };
+  show(view.aids);
+  viewEvents.on('aids', show);
+  $('#btnGrid').onclick = () => view.toggleAid('grid');
+  $('#btnRulers').onclick = () => view.toggleAid('rulers');
+  $('#btnNav').onclick = () => view.toggleAid('nav');
+  $('#btnFullscreen').onclick = toggleFullscreen;
+  const cmp = $('#btnCompare');
+  cmp.addEventListener('pointerdown', (e) => { cmp.setPointerCapture(e.pointerId); setCompare(true); });
+  cmp.addEventListener('pointerup', () => setCompare(false));
+  cmp.addEventListener('pointercancel', () => setCompare(false));
+  previewEvents.on('busy', (busy) => $('#busy').classList.toggle('on', busy));
 }
 
 // ── topbar, tools, status ──────────────────────────────────────────────────
+
+function wireOpenMenu() {
+  const menu = $('#openMenu');
+  const close = () => { menu.hidden = true; document.removeEventListener('pointerdown', outside, true); };
+  const outside = (e) => { if (!e.target.closest('#openMenu, #btnOpenMore')) close(); };
+  $('#btnOpenMore').onclick = () => {
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden) document.addEventListener('pointerdown', outside, true);
+  };
+  menu.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    close();
+    try {
+      switch (b.dataset.open) {
+        case 'file': await openDialog(); break;
+        case 'url': await openUrl(); break;
+        case 'camera': await openCamera(); break;
+        case 'clipboard': await pasteFromClipboard(); break;
+        case 'layer': await pickImages(); break;
+        case 'batch': openBatch(); break;
+      }
+    } catch (err) { toastError(err); }
+  });
+}
 
 function wireTopbar() {
   $('#btnOpen').onclick = openDialog;
   $('#emptyOpen').onclick = openDialog;
   $('#emptyLink').onclick = linkFolder;
+  $('#emptyUrl').onclick = openUrl;
+  $('#emptyCamera').onclick = openCamera;
+  $('#emptyPaste').onclick = () => pasteFromClipboard();
   $('#btnSave').onclick = saveDialog;
-  $('#btnCopy').onclick = copyPicture;
+  $('#btnExport').onclick = () => showPanel('export', { user: true });
+  $('#btnCopy').onclick = smartCopy;
   $('#btnUndo').onclick = undo;
   $('#btnRedo').onclick = redo;
   $('#btnZoomIn').onclick = () => view.zoomBy(1.25);
@@ -223,6 +280,7 @@ function wireTopbar() {
     localStorage.setItem('img-editor.library', $('.main').classList.contains('no-library') ? 'hidden' : 'shown');
   };
   if (localStorage.getItem('img-editor.library') === 'hidden') $('.main').classList.add('no-library');
+  wireOpenMenu();
 
   const themeIcon = () => {
     const dark = document.documentElement.dataset.theme !== 'light';
@@ -233,6 +291,7 @@ function wireTopbar() {
     const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = next;
     themeIcon();
+    view.render();
     call('app.theme', { theme: next }).catch(toastError);
   };
 
@@ -250,38 +309,42 @@ function wireTopbar() {
   $('#toolStrip').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tool]');
     if (!b) return;
+    const name = b.dataset.tool;
     ({
-      text: () => addText(),
-      date: addDate,
-      image: pickAndPlace,
-      crop: () => view.startCrop(),
+      image: () => pickImages().catch(toastError),
+      date: () => addDate(),
       'rotate-left': () => rotateBase(-1),
       'rotate-right': () => rotateBase(1),
-    })[b.dataset.tool]?.();
+      text: () => (tool() === 'text' ? addText() : setTool('text')),
+    })[name]?.() ?? setTool(name);
   });
-  $('#cropBar').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-ratio]');
-    if (r) {
-      $$('#cropBar [data-ratio]').forEach((x) => x.classList.toggle('active', x === r));
-      return view.setCropRatio(r.dataset.ratio);
-    }
-    const a = e.target.closest('[data-crop]');
-    if (a) a.dataset.crop === 'apply' ? applyCrop() : view.cancelCrop();
-  });
-  viewEvents.on('crop', (on) => {
-    $('#cropBar').hidden = !on;
-    $('#toolStrip').hidden = on || !doc.open;
-    if (on && !view.crop?.ratio) $$('#cropBar [data-ratio]').forEach((x) => x.classList.toggle('active', x.dataset.ratio === 'free'));
-    hint();
-  });
+  const showTool = (name) => $$('#toolStrip [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
+  toolEvents.on('tool', (name) => { showTool(name); hint(); });
+  showTool(tool());
+
+  viewEvents.on('crop', () => hint());
   viewEvents.on('dblclick-empty', (p) => addText(p));
+  viewEvents.on('text-at', (p) => addText(p));
+  viewEvents.on('dblclick-layer', (l) => {
+    if (l.type === 'image') showPanel('image');
+  });
+  viewEvents.on('pick', async ({ hex }) => {
+    setSetting('draw', 'color', hex);
+    const l = selected();
+    try { await navigator.clipboard.writeText(hex); } catch { /* fine */ }
+    toast(t('pick.done', { hex }), { type: 'ok' });
+    setTool(l?.type === 'path' ? 'select' : 'draw');
+  });
 }
 
 function hint() {
   let key = 'hint.empty';
   if (doc.open) {
     const l = selected();
-    key = view.cropping ? 'hint.crop' : !l ? 'hint.doc' : l.type === 'text' ? 'hint.text' : 'hint.image';
+    const tl = tool();
+    if (view.cropping) key = 'hint.crop';
+    else if (tl !== 'select') key = `hint.tool_${tl}`;
+    else key = !l ? 'hint.doc' : l.type === 'text' ? 'hint.text' : l.type === 'line' ? 'hint.line' : 'hint.image';
     if (isEditing()) key = 'hint.typing';
   }
   $('#stHint').textContent = t(key);
@@ -291,9 +354,9 @@ function wireStatus() {
   const update = () => {
     const open = doc.open;
     $('#empty').hidden = open;
-    $('#toolStrip').hidden = !open || view.cropping;
-    $('#btnSave').disabled = !open;
-    $('#btnCopy').disabled = !open;
+    $('#toolStrip').hidden = !open;
+    $('#viewAids').hidden = !open;
+    for (const id of ['#btnSave', '#btnCopy', '#btnExport']) $(id).disabled = !open;
     $('#btnUndo').disabled = !canUndo();
     $('#btnRedo').disabled = !canRedo();
     $('#stFile').textContent = open ? (doc.path || doc.name) + (isDirty() ? ' •' : '') : '';
@@ -313,7 +376,6 @@ function wireStatus() {
   });
   events.on('open', update);
   events.on('select', hint);
-  events.on('base', update);
   events.on('restore', update);
   viewEvents.on('zoom', (z) => {
     const pct = `${Math.round(z * 100)}%`;
@@ -330,6 +392,7 @@ function wireStatus() {
 
 async function boot() {
   translate();
+  setFontGroupLabels({ bundled: t('font.bundled'), system: t('font.system'), google: t('font.google') });
   try {
     await loadState();
   } catch (err) {
@@ -337,16 +400,18 @@ async function boot() {
     return;
   }
   await loadFonts();
-  view.init($('#stage'), $('#view'));
+  loadUsedGoogleFonts();
+  view.init($('#stage'), $('#view'), $('#navigator'));
   initTextEditor($('#textEditor'));
   initLibrary($('#library'), { open: openPath });
-  initProps($('#props'));
-  initTemplates($('#templates'));
+  initRail($('#rail'), $('#panelHost'), RAIL_ORDER);
   wireTopbar();
+  wireViewAids();
   wireStatus();
   wireKeyboard();
   wireFileDrop();
   wirePaste();
+  loadPlugins();
 
   // A file given on the command line, or by a second launch.
   const takeOpen = async () => {
@@ -360,4 +425,5 @@ async function boot() {
 boot();
 
 // For checks from the developer console and tests.
-window.editor = { doc, view, openPath, placeImage, addText, events, select };
+window.editor = { doc, view, openPath, placeImage, addText, events, select, setTool, tool, showPanel, currentPanel, settings };
+export { escapeHtml, modal };

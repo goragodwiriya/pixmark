@@ -44,19 +44,72 @@ function countLayers(tp) {
   return Array.isArray(tp.layers) ? tp.layers.length : 0;
 }
 
-/** The current layers in picture-relative units. */
+/**
+ * The current layers, with the picture size they were made on (W, H), so
+ * they can be fitted to a picture of any size. Pictures in memory (pasted,
+ * not saved) cannot be kept.
+ */
 function serialise() {
-  const W = doc.width, H = doc.height;
   const out = [];
   for (const l of doc.layers) {
-    if (l.type === 'image' && /^(data|blob):/.test(l.src)) return { error: t('tpl.unsaved_image', { name: l.name || '' }) };
-    const { id, cx, cy, w, h, size, v, ...rest } = l;
-    const item = { ...rest, nx: cx / W, ny: cy / H };
-    if (l.type === 'image') { item.nw = w / W; item.nh = h / W; }
-    if (l.type === 'text') item.nsize = size / W;
-    out.push(item);
+    if ((l.type === 'image' || l.type === 'watermark') && l.src && /^(data|blob):/.test(l.src)) {
+      return { error: t('tpl.unsaved_image', { name: l.name || '' }) };
+    }
+    const { id, v, ...rest } = l;
+    out.push({ ...rest, W: doc.width, H: doc.height });
   }
   return { layers: out };
+}
+
+const SIZE_KEYS = ['w', 'h', 'size', 'stroke', 'strokeWidth', 'width', 'shadowBlur', 'shadowX', 'shadowY', 'border', 'labelSize'];
+
+/** One stored layer fitted to a W×H picture (old and new stamp formats). */
+function fitLayer(item, W, H) {
+  if (item.nx !== undefined) {
+    // Stamps saved by the first version: relative numbers.
+    const { nx, ny, nw, nh, nsize, ...rest } = item;
+    const l = { ...rest, cx: nx * W, cy: ny * H };
+    if (nw !== undefined) { l.w = nw * W; l.h = nh * W; }
+    if (nsize !== undefined) l.size = Math.max(4, Math.round(nsize * W * 10) / 10);
+    return l;
+  }
+  const { W: W0 = W, H: H0 = H, ...l } = item;
+  const kx = W / W0, ky = H / H0, k = kx;
+  if (l.type === 'line') {
+    l.x1 *= kx; l.x2 *= kx; l.y1 *= ky; l.y2 *= ky;
+  } else if (l.type !== 'watermark') {
+    l.cx *= kx; l.cy *= ky;
+  }
+  if (l.type !== 'watermark') for (const key of SIZE_KEYS) if (typeof l[key] === 'number') l[key] *= k;
+  if (l.erase) l.erase = l.erase.map((e) => ({ ...e, size: e.size * k }));
+  return l;
+}
+
+/**
+ * The layers of a stamp for a W×H picture, pictures loaded. missing lists
+ * pictures whose files are gone.
+ */
+export async function templateLayers(tp, W, H) {
+  const layers = [];
+  const missing = [];
+  for (const item of tp.layers || []) {
+    const l = fitLayer(structuredClone(item), W, H);
+    l.id = uid();
+    if (l.type === 'text') l.text = fillTokens(l.text);
+    if ((l.type === 'image' || (l.type === 'watermark' && l.mode === 'image')) && l.src) {
+      try {
+        const info = await call('lib.files', { paths: [l.src] });
+        if (info[0]?.missing) { missing.push(l.name || l.src); continue; }
+        l.v = info[0].mod;
+        await loadImage(l.src, l.v);
+      } catch {
+        missing.push(l.name || l.src);
+        continue;
+      }
+    }
+    layers.push(l);
+  }
+  return { layers, missing };
 }
 
 async function saveTemplate(existing = null) {
@@ -75,39 +128,17 @@ async function saveTemplate(existing = null) {
 export async function applyTemplate(id) {
   const tp = (app.templates || []).find((x) => x.id === id);
   if (!tp || !doc.open) return;
-  const W = doc.width, H = doc.height;
-  const missing = [];
-  let added = 0;
-  for (const item of tp.layers || []) {
-    const { nx, ny, nw, nh, nsize, ...rest } = item;
-    const l = { ...rest, id: uid(), cx: nx * W, cy: ny * H };
-    if (l.type === 'image') {
-      try {
-        const info = await call('lib.files', { paths: [l.src] });
-        if (info[0]?.missing) { missing.push(l.name || l.src); continue; }
-        l.v = info[0].mod;
-        await loadImage(l.src, l.v);
-      } catch {
-        missing.push(l.name || l.src);
-        continue;
-      }
-      l.w = nw * W;
-      l.h = nh * W;
-    } else if (l.type === 'text') {
-      l.size = Math.max(4, Math.round(nsize * W * 10) / 10);
-      l.text = fillTokens(l.text);
-    } else {
-      continue;
-    }
-    addLayer(l, { commit: false });
-    added++;
+  const { layers, missing } = await templateLayers(tp, doc.width, doc.height);
+  for (const l of layers) {
+    if (l.type === 'watermark') doc.layers = doc.layers.filter((x) => x.type !== 'watermark');
+    addLayer(l, { commit: false, select: false });
   }
-  if (added) {
+  if (layers.length) {
     commit('stamp');
     select(null);
   }
   if (missing.length) toast(t('tpl.missing', { names: missing.join(', ') }), { type: 'error' });
-  else if (added) toast(t('tpl.applied', { name: tp.name }), { type: 'ok' });
+  else if (layers.length) toast(t('tpl.applied', { name: tp.name }), { type: 'ok' });
 }
 
 async function menu(id) {

@@ -1,52 +1,130 @@
 // Saving and copying the finished picture. The original is never touched:
 // by default the result goes next to it with a suffix ("-signed").
+//
+// The page makes JPEG and PNG itself; WebP, AVIF and PDF are made by the Go
+// side from what the page sends (the window's engine cannot write WebP or
+// AVIF).
 
 import { app, call, isDesktop } from '../api.js';
 import { t } from '../i18n.js';
 import { $, $$, modal, toast, toastError } from '../ui.js';
 import { escapeHtml, splitExt, dirname, joinPath, blobToBase64, canvasToBlob, basename } from '../util.js';
 import { doc, markSaved } from '../editor/doc.js';
-import { flatten } from '../editor/render.js';
-import { loadImage } from '../editor/images.js';
+import { renderPicture } from '../editor/preview.js';
 import { isEditing, commitEdit } from '../editor/text-edit.js';
 import { refreshLibrary } from '../panels/library.js';
 
-const EXT = { jpg: '.jpg', png: '.png', pdf: '.pdf' };
+export const FORMATS = ['jpg', 'png', 'webp', 'avif', 'pdf'];
+export const EXT = { jpg: '.jpg', png: '.png', webp: '.webp', avif: '.avif', pdf: '.pdf' };
+const LOSSY = new Set(['jpg', 'webp', 'avif', 'pdf']);
+const OPAQUE = new Set(['jpg', 'pdf']);
 
-/** Wait for every picture layer, so nothing is missing from the result. */
-async function ready() {
+export function exportPrefs() {
+  return {
+    format: 'jpg', quality: 92, suffix: '-signed', pdfPage: 'a4-card', next: true, scale: 100, background: '#ffffff',
+    ...(app.settings.export || {}),
+  };
+}
+
+export function rememberPrefs(prefs) {
+  app.settings.export = { ...exportPrefs(), ...prefs };
+  call('app.exportPrefs', { export: app.settings.export }).catch(() => {});
+}
+
+/** What the page hands to Go (or saves itself) for a format. */
+export async function encodeCanvas(canvas, format, quality = 92) {
+  if (format === 'png' || format === 'webp' || format === 'avif') return canvasToBlob(canvas, 'image/png');
+  return canvasToBlob(canvas, 'image/jpeg', Math.min(1, Math.max(0.1, quality / 100)));
+}
+
+/** The finished picture for a format and scale (percent). */
+export async function finishedCanvas(format, scale = 100, background = '#ffffff') {
   if (isEditing()) commitEdit();
-  await Promise.allSettled(doc.layers.filter((l) => l.type === 'image').map((l) => loadImage(l.src, l.v)));
-  await document.fonts.ready;
+  return renderPicture({ scale: scale / 100, background: OPAQUE.has(format) ? background || '#ffffff' : null });
 }
 
-export async function renderBlob(format, quality = 92) {
-  await ready();
-  const png = format === 'png';
-  const canvas = flatten(doc, { background: png ? null : '#ffffff' });
-  return canvasToBlob(canvas, png ? 'image/png' : 'image/jpeg', png ? undefined : quality / 100);
-}
-
-function suggestedPath(prefs, format) {
-  const [stem] = splitExt(doc.name || 'image');
-  const file = `${stem}${prefs.suffix || ''}${EXT[format]}`;
-  const dir = doc.path ? dirname(doc.path) : app.home;
+export function suggestedPath(prefs, format, name = doc.name) {
+  const [stem] = splitExt(name || 'image');
+  const file = prefs.fileName ? `${String(prefs.fileName).replace(/\.(jpe?g|png|webp|avif|pdf)$/i, '')}${EXT[format]}` : `${stem}${prefs.suffix || ''}${EXT[format]}`;
+  const dir = prefs.dir || (doc.path ? dirname(doc.path) : app.home);
   return joinPath(dir, file, app.sep);
 }
 
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function b64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', pdf: 'application/pdf' };
+
+/**
+ * Write a canvas as a file. opts: {format, quality, pdfPage, path, dest:
+ * 'next'|'choose', quiet}. Returns the saved entry, or null when cancelled.
+ */
+export async function writeCanvas(canvas, opts) {
+  const { format, quality = 92, pdfPage = 'a4-card', path, dest = 'next' } = opts;
+  const blob = await encodeCanvas(canvas, format, quality);
+  if (app.mode === 'serve' && dest === 'choose') {
+    // The browser has no save dialog of ours: download instead.
+    let out = blob;
+    if (format !== 'jpg' && format !== 'png') {
+      const b64 = await call('file.encode', { data: await blobToBase64(blob), format, quality, pdfPage });
+      out = b64ToBlob(b64, MIME[format]);
+    }
+    download(out, basename(path));
+    return { path: basename(path), downloaded: true };
+  }
+  const res = await call('file.save', {
+    data: await blobToBase64(blob), format, quality, pdfPage, path, ask: dest === 'choose', unique: dest !== 'choose',
+  });
+  if (!res || res.cancelled) return null;
+  return res;
+}
+
+/** Export the picture with the given settings (the panel and Ctrl+S). */
+export async function exportPicture(opts = {}) {
+  if (!doc.open) return null;
+  const prefs = { ...exportPrefs(), ...opts };
+  const canvas = await finishedCanvas(prefs.format, prefs.scale, prefs.background);
+  const dest = prefs.dest || (doc.path && prefs.next !== false ? 'next' : 'choose');
+  const res = await writeCanvas(canvas, { ...prefs, dest, path: suggestedPath(prefs, prefs.format) });
+  if (!res) return null;
+  markSaved();
+  refreshLibrary();
+  if (res.downloaded) toast(t('save.downloaded', { name: res.path }), { type: 'ok' });
+  else {
+    toast(t('save.done', { name: basename(res.path) }), {
+      type: 'ok', ms: 6000,
+      action: { label: t('lib.reveal'), run: () => call('lib.reveal', { path: res.path }).catch(toastError) },
+    });
+  }
+  return res;
+}
+
+/** Ctrl+S: a short dialog with the choices that matter most. */
 export async function saveDialog() {
   if (!doc.open) return;
-  const prefs = { format: 'jpg', quality: 92, suffix: '-signed', pdfPage: 'a4-card', next: true, ...(app.settings.export || {}) };
+  const prefs = exportPrefs();
   const canNext = !!doc.path;
   let dest = canNext && prefs.next !== false ? 'next' : 'choose';
+  let format = prefs.format;
 
   const body = `
     <div class="row"><span class="lbl">${escapeHtml(t('save.format'))}</span>
-      <div class="seg" id="sFormat">
-        <button data-f="jpg">JPG</button><button data-f="png">PNG</button><button data-f="pdf">PDF</button>
-      </div></div>
+      <div class="seg" id="sFormat">${FORMATS.map((f) => `<button data-f="${f}">${f.toUpperCase()}</button>`).join('')}</div></div>
     <div class="row" id="sQualityRow"><span class="lbl">${escapeHtml(t('save.quality'))}</span>
-      <input class="grow" type="range" min="50" max="100" id="sQuality" value="${prefs.quality}"><span class="unit" id="sQualityOut">${prefs.quality}</span></div>
+      <input class="grow" type="range" min="10" max="100" id="sQuality" value="${prefs.quality}"><span class="unit" id="sQualityOut">${prefs.quality}</span></div>
     <div class="row" id="sPdfRow"><span class="lbl">${escapeHtml(t('save.page'))}</span>
       <select class="grow" id="sPdf">
         <option value="a4-card">${escapeHtml(t('save.page_card'))}</option>
@@ -57,15 +135,15 @@ export async function saveDialog() {
     <label class="choice" ${canNext ? '' : 'hidden'}><input type="radio" name="sDest" value="next">
       <span>${escapeHtml(t('save.next'))}<small id="sNextPath"></small></span></label>
     <label class="choice"><input type="radio" name="sDest" value="choose">
-      <span>${escapeHtml(t('save.choose'))}<small>${escapeHtml(t('save.choose_hint'))}</small></span></label>`;
+      <span>${escapeHtml(t(app.mode === 'serve' ? 'save.download' : 'save.choose'))}<small>${escapeHtml(t(app.mode === 'serve' ? 'save.download_hint' : 'save.choose_hint'))}</small></span></label>
+    <p class="hint">${escapeHtml(t('save.more_in_panel'))}</p>`;
 
-  let format = prefs.format;
   const refresh = (root) => {
     $$('#sFormat button', root).forEach((b) => b.classList.toggle('active', b.dataset.f === format));
-    $('#sQualityRow', root).hidden = format === 'png';
+    $('#sQualityRow', root).hidden = !LOSSY.has(format);
     $('#sPdfRow', root).hidden = format !== 'pdf';
     prefs.suffix = $('#sSuffix', root).value;
-    $('#sNextPath', root).textContent = suggestedPath(prefs, format);
+    $('#sNextPath', root).textContent = suggestedPath({ ...prefs, fileName: '' }, format);
     $$('input[name="sDest"]', root).forEach((r) => { r.checked = r.value === dest; });
   };
 
@@ -83,24 +161,9 @@ export async function saveDialog() {
           prefs.suffix = $('#sSuffix', root).value.trim();
           prefs.next = dest === 'next';
           try {
-            const blob = await renderBlob(format === 'png' ? 'png' : 'jpg', prefs.quality);
-            const res = await call('file.save', {
-              data: await blobToBase64(blob),
-              format,
-              path: suggestedPath(prefs, format),
-              ask: dest !== 'next',
-              unique: dest === 'next',
-              pdfPage: prefs.pdfPage,
-            });
-            if (!res || res.cancelled) return false;
-            markSaved();
-            app.settings.export = prefs;
-            call('app.exportPrefs', { export: prefs }).catch(() => {});
-            refreshLibrary();
-            toast(t('save.done', { name: basename(res.path) }), {
-              type: 'ok', ms: 6000,
-              action: { label: t('lib.reveal'), run: () => call('lib.reveal', { path: res.path }).catch(toastError) },
-            });
+            const res = await exportPicture({ ...prefs, fileName: '', dir: '', dest });
+            if (!res) return false;
+            rememberPrefs({ format, quality: prefs.quality, pdfPage: prefs.pdfPage, suffix: prefs.suffix, next: prefs.next });
             return true;
           } catch (err) {
             toastError(err);
@@ -123,11 +186,10 @@ export async function saveDialog() {
   });
 }
 
-/** Put the finished picture on the clipboard (PNG), ready to paste in a chat. */
-export async function copyPicture() {
-  if (!doc.open) return;
+/** Put a canvas on the clipboard (PNG), ready to paste in a chat. */
+export async function copyCanvas(canvas) {
   try {
-    const blob = await renderBlob('png');
+    const blob = await canvasToBlob(canvas, 'image/png');
     if (isDesktop()) {
       await call('clip.copy', { data: await blobToBase64(blob) });
     } else {
@@ -137,4 +199,65 @@ export async function copyPicture() {
   } catch (err) {
     toastError(err);
   }
+}
+
+export async function copyPicture() {
+  if (!doc.open) return;
+  await copyCanvas(await renderPicture());
+}
+
+/** The size a file would have (bytes), for the export panel. */
+export async function estimateSize(format, quality, scale, background) {
+  const canvas = await finishedCanvas(format, scale, background);
+  const blob = await encodeCanvas(canvas, format, quality);
+  if (format === 'jpg' || format === 'png') return blob.size;
+  if (format === 'pdf') return blob.size + 1200;
+  return call('file.size', { data: await blobToBase64(blob), format, quality });
+}
+
+// ── slicing ────────────────────────────────────────────────────────────────
+
+/** cols × rows for a number of tiles; `turn` swaps them. */
+export function sliceGrid(count, turn = false, W = doc.width, H = doc.height) {
+  const layouts = { 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2], 8: [4, 2], 9: [3, 3] };
+  let [cols, rows] = layouts[count] || [count, 1];
+  if (H > W) [cols, rows] = [rows, cols];
+  if (turn) [cols, rows] = [rows, cols];
+  return { cols, rows };
+}
+
+/**
+ * Cut the finished picture into tiles and save them into a new folder next
+ * to the original (or a chosen one). Returns the folder.
+ */
+export async function saveSlices({ cols, rows, format = 'png', quality = 92, scale = 100, background = '#ffffff' }) {
+  const canvas = await finishedCanvas(format, scale, background);
+  const [stem] = splitExt(doc.name || 'image');
+  let dir;
+  if (app.mode === 'serve' && !doc.path) throw new Error(t('err.need_path'));
+  if (doc.path) {
+    dir = (await call('file.mkdir', { path: joinPath(dirname(doc.path), `${stem}-tiles`, app.sep), unique: true })).path;
+  } else {
+    const picked = await call('dlg.folder', { title: t('slice.choose') });
+    if (!picked || picked.cancelled) return null;
+    dir = (await call('file.mkdir', { path: joinPath(picked.path, `${stem}-tiles`, app.sep), unique: true })).path;
+  }
+  const tw = canvas.width / cols, th = canvas.height / rows;
+  let n = 1;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.round(c * tw), y0 = Math.round(r * th);
+      const x1 = Math.round((c + 1) * tw), y1 = Math.round((r + 1) * th);
+      const tile = document.createElement('canvas');
+      tile.width = x1 - x0;
+      tile.height = y1 - y0;
+      tile.getContext('2d').drawImage(canvas, x0, y0, tile.width, tile.height, 0, 0, tile.width, tile.height);
+      await writeCanvas(tile, {
+        format: format === 'pdf' ? 'jpg' : format, quality, path: joinPath(dir, `${stem}-${String(n).padStart(2, '0')}${EXT[format === 'pdf' ? 'jpg' : format]}`, app.sep), dest: 'next',
+      });
+      n++;
+    }
+  }
+  refreshLibrary();
+  return dir;
 }

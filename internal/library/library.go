@@ -24,6 +24,7 @@ var imageTypes = map[string]string{
 	".jpeg": "image/jpeg",
 	".png":  "image/png",
 	".webp": "image/webp",
+	".avif": "image/avif",
 	".gif":  "image/gif",
 	".bmp":  "image/bmp",
 }

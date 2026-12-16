@@ -29,11 +29,21 @@ export function initLibrary(root, { open }) {
         <div class="crumbs" id="libCrumbs"></div>
         <button class="icon-btn small" id="libRefresh" title="${escapeHtml(t('lib.refresh'))}">${icon('refresh')}</button>
       </div>
-      <div class="lib-search">${icon('search')}<input type="search" id="libFilter" placeholder="${escapeHtml(t('lib.filter'))}"></div>
+      <div class="lib-search">${icon('search')}<input type="search" id="libFilter" placeholder="${escapeHtml(t('lib.filter'))}">
+        <div class="seg lib-size" id="libSize" title="${escapeHtml(t('lib.thumb_size'))}"><button data-size="S">S</button><button data-size="M">M</button><button data-size="L">L</button></div></div>
       <div class="lib-grid" id="libGrid"></div>
     </div>`;
   $('#libFilter').addEventListener('input', (e) => { lib.filter = e.target.value.trim().toLowerCase(); renderGrid(); });
   $('#libRefresh').onclick = () => load();
+  // Card size: small for many files, large to tell pictures apart.
+  const SIZES = { S: '96px', M: '124px', L: '200px' };
+  const setSize = (k) => {
+    lib.root.style.setProperty('--thumb', SIZES[k] || SIZES.M);
+    $('#libSize').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.size === k));
+    localStorage.setItem('img-editor.thumb-size', k);
+  };
+  $('#libSize').addEventListener('click', (e) => { const b = e.target.closest('[data-size]'); if (b) setSize(b.dataset.size); });
+  setSize(localStorage.getItem('img-editor.thumb-size') || 'M');
   $('#libUp').onclick = up;
   $('#libSources').addEventListener('click', onSourceClick);
   $('#libCrumbs').addEventListener('click', (e) => {

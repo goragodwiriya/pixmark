@@ -250,3 +250,45 @@ func TestServeGuard(t *testing.T) {
 		t.Fatalf("error reply: %s", rec.Body.String())
 	}
 }
+
+func TestGoogleFontNames(t *testing.T) {
+	for _, ok := range []string{"Sarabun", "Noto Sans Thai", "IBM Plex Sans Thai Looped"} {
+		if !fontFamilyRe.MatchString(ok) {
+			t.Errorf("refused %q", ok)
+		}
+	}
+	for _, bad := range []string{"", "a", "../etc", "Noto;Sans", "Prompt:wght@900", "Sarabun&x=1", strings.Repeat("A", 61)} {
+		if fontFamilyRe.MatchString(bad) {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if got := fontSlug(" Noto Sans Thai "); got != "noto-sans-thai" {
+		t.Fatalf("slug %q", got)
+	}
+	app := newTestApp(t)
+	if _, err := app.googleFont("../x"); errKey(err) != "err.bad_request" {
+		t.Fatalf("bad family not refused: %v", err)
+	}
+}
+
+func TestServeFont(t *testing.T) {
+	app := newTestApp(t)
+	dir := filepath.Join(app.fontsDir(), "sarabun")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "0.woff2"), []byte("wOF2"), 0o644)
+	get := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		app.serveFont(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		return rec
+	}
+	if rec := get("/gfont/sarabun/0.woff2"); rec.Code != http.StatusOK || rec.Body.String() != "wOF2" || rec.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("font not served: %d %q", rec.Code, rec.Body.String())
+	}
+	for _, p := range []string{"/gfont/sarabun/faces.json", "/gfont/../sarabun/0.woff2", "/gfont/Sarabun/0.woff2", "/gfont/sarabun/x/0.woff2", "/gfont/sarabun/1.woff2"} {
+		if rec := get(p); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+}

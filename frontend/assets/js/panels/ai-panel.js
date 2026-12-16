@@ -1,0 +1,123 @@
+// "AI" tools. The ones built in work on this computer with no model and no
+// network: automatic enhance, 2× upscale, removing a white background, a
+// scanned-document look. Heavier tools (cutting out a person, colourising,
+// face retouch...) come as plugins the user adds - see editor/plugins.js.
+
+import { app, call } from '../api.js';
+import { t } from '../i18n.js';
+import { icon, toast, toastError } from '../ui.js';
+import { escapeHtml } from '../util.js';
+import { doc, setDev, commit, selected, setBase } from '../editor/doc.js';
+import { autoAdjust, makeCanvas } from '../editor/develop.js';
+import { resizeBase } from '../editor/actions.js';
+import { listPlugins, runPlugin, pluginEvents } from '../editor/plugins.js';
+import { openSignatureDialog } from '../dialogs/signature.js';
+
+const BUILT_IN = [
+  { id: 'enhance', icon: 'sparkle', run: autoEnhance },
+  { id: 'upscale', icon: 'fit', run: upscale },
+  { id: 'white', icon: 'droplet', run: removeWhite },
+  { id: 'scan', icon: 'file', run: scanLook },
+  { id: 'signature', icon: 'pen', run: cleanSignature },
+];
+
+// Tools that need a model: shown so it is clear where they would go.
+const NEEDS_PLUGIN = ['remove-bg', 'face', 'colorize', 'deblur', 'sky', 'object'];
+
+function autoEnhance() {
+  const a = autoAdjust(doc.base);
+  setDev((d) => {
+    Object.assign(d.adjust, a);
+    d.enhance.sharpen = Math.max(d.enhance.sharpen, 25);
+    d.enhance.clarity = Math.max(d.enhance.clarity, 15);
+  });
+  commit('auto enhance');
+}
+
+function upscale() {
+  const long = Math.max(doc.width, doc.height);
+  if (long * 2 > 12000) { toast(t('ai.too_big'), { type: 'error' }); return; }
+  resizeBase(doc.width * 2, doc.height * 2);
+  setDev((d) => { d.enhance.sharpen = Math.max(d.enhance.sharpen, 30); });
+  commit('upscale');
+}
+
+/** White (paper) becomes transparent; ink keeps its colour. */
+function removeWhite() {
+  const c = makeCanvas(doc.width, doc.height);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(doc.base, 0, 0, doc.width, doc.height);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  const lo = 170, hi = 238;
+  for (let i = 0; i < d.length; i += 4) {
+    const w = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (w >= hi) { d[i + 3] = 0; continue; }
+    if (w <= lo) continue;
+    const a = (hi - w) / (hi - lo);
+    // Take the white out of the colour so edges do not keep a halo.
+    for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, (d[i + k] - 255 * (1 - a)) / a));
+    d[i + 3] = Math.round(d[i + 3] * a);
+  }
+  ctx.putImageData(img, 0, 0);
+  setBase(c, c.width, c.height, () => {}, 'remove white');
+}
+
+function scanLook() {
+  setDev((d) => {
+    d.filter = 'document';
+    d.filterAmount = 100;
+    d.enhance.sharpen = Math.max(d.enhance.sharpen, 40);
+    d.enhance.dehaze = Math.max(d.enhance.dehaze, 20);
+  });
+  commit('scan look');
+}
+
+function cleanSignature() {
+  const l = selected();
+  if (!l || l.type !== 'image') { toast(t('ai.select_image'), { type: 'error' }); return; }
+  openSignatureDialog(l.id);
+}
+
+export function aiPanel(el) {
+  const card = (id, ic, title, desc, extra = '') => `
+    <button class="ai-card" data-ai="${id}" ${extra}>
+      ${icon(ic)}<span><b>${escapeHtml(title)}</b><small>${escapeHtml(desc)}</small></span></button>`;
+
+  const render = () => {
+    const plugins = listPlugins();
+    el.innerHTML = `
+      <div class="panel"><h3>${icon('cpu')}${escapeHtml(t('ai.local'))}</h3>
+        <div class="ai-cards">${BUILT_IN.map((b) => card(b.id, b.icon, t(`ai.${b.id}`), t(`ai.${b.id}_desc`))).join('')}</div>
+        <p class="hint">${escapeHtml(t('ai.local_hint'))}</p></div>
+      <div class="panel"><h3>${icon('plug')}${escapeHtml(t('ai.plugins'))}</h3>
+        ${plugins.length ? `<div class="ai-cards">${plugins.map((p) => card(`plugin:${p.id}`, p.icon || 'plug', p.name, p.description || '')).join('')}</div>` : `<p class="hint">${escapeHtml(t('ai.no_plugins'))}</p>`}
+        <div class="ai-cards muted">${NEEDS_PLUGIN.filter((id) => !plugins.some((p) => p.id === id)).map((id) => card(`need:${id}`, 'plug', t(`ai.${id}`), t('ai.needs_plugin'))).join('')}</div>
+        <div class="btn-row"><button class="btn small" data-act="folder">${icon('folder', 'icon-sm')}${escapeHtml(t('ai.open_folder'))}</button></div>
+        <p class="hint">${escapeHtml(t('ai.plugin_hint'))}</p></div>`;
+  };
+  render();
+  pluginEvents.on('change', render);
+
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-act="folder"]')) {
+      if (app.mode === 'serve') return toast(t('ai.folder_serve', { dir: `${app.configDir}/plugins` }), { ms: 8000 });
+      return call('app.openPlugins').catch(toastError);
+    }
+    const b = e.target.closest('[data-ai]');
+    if (!b) return;
+    const id = b.dataset.ai;
+    if (id.startsWith('need:')) { toast(t('ai.needs_plugin_long'), { ms: 7000 }); return; }
+    if (!doc.open) { toast(t('props.nothing_open'), { type: 'error' }); return; }
+    b.classList.add('busy');
+    try {
+      if (id.startsWith('plugin:')) await runPlugin(id.slice(7));
+      else await BUILT_IN.find((x) => x.id === id)?.run();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      b.classList.remove('busy');
+    }
+  });
+  return () => {};
+}
