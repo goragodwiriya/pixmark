@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+GenericName=Image Signing
+GenericName[th]=ลงชื่อบนรูป
+Comment=Put text, a signature or a stamp on an image, straight from your own folders
+Comment[th]=เขียนข้อความ วางลายเซ็นหรือตรายางบนรูป จากโฟลเดอร์ที่เก็บรูปอยู่แล้ว
+Exec=img-editor %f
+MimeType=image/jpeg;image/png;image/webp;image/gif;image/bmp;
+Icon=img-editor
+Terminal=false
+Categories=Graphics;RasterGraphics;Office;
+Keywords=signature;sign;stamp;id card;copy;ลายเซ็น;สำเนา;บัตรประชาชน;
+StartupWMClass=img-editor

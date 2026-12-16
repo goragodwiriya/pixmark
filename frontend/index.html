@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  The page shell, rendered by assets.go as a Go html/template ({{.Lang}},
+  {{.Theme}}, {{.Boot}}). Text is filled in by assets/js/i18n.js from
+  data-i18n attributes; everything else is built by assets/js.
+-->
+<html lang="{{.Lang}}" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Editor</title>
+<link rel="icon" href="assets/icons/app-icon.svg">
+<link rel="stylesheet" href="assets/css/app.css?v={{.Version}}">
+<script>window.BOOT = {{.Boot}};</script>
+<script type="module" src="assets/js/main.js?v={{.Version}}"></script>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7.5a2 2 0 0 0-1.9 1.4L3 19z"/><path d="M5.6 11.4A2 2 0 0 1 7.5 10H21l-2.6 7.8a2 2 0 0 1-1.9 1.2H3z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+  <symbol id="i-rotate-left" viewBox="0 0 24 24"><path d="M3 4v5h5"/><path d="M3.5 9A9 9 0 1 1 6 18.4"/></symbol>
+  <symbol id="i-rotate-right" viewBox="0 0 24 24"><path d="M21 4v5h-5"/><path d="M20.5 9A9 9 0 1 0 18 18.4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2M14 11v6M11 14h6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M8 7 3 17h5zM16 7l5 10h-5z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 21c3-1 4.5-4 6-4s1 3 3 3 3-5 5-5 2 2 4 2"/><path d="m14 3 4 4-8 8H6v-4z"/></symbol>
+  <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9 3h6l-1 7h4a2 2 0 0 1 2 2v3H4v-3a2 2 0 0 1 2-2h4z"/><path d="M5 19h14"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+</svg>
+
+<div id="app">
+  <header class="topbar">
+    <button class="icon-btn" id="btnLibrary" data-i18n-title="top.library"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+    <div class="brand"><svg class="icon"><use href="#i-pen"/></svg> Editor</div>
+    <div class="tb-group">
+      <button class="btn" id="btnOpen" data-i18n-title="top.open_hint"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
+      <button class="btn primary" id="btnSave" data-i18n-title="top.save_hint" disabled><svg class="icon"><use href="#i-save"/></svg><span data-i18n="top.save"></span></button>
+      <button class="btn" id="btnCopy" data-i18n-title="top.copy_hint" disabled><svg class="icon"><use href="#i-copy"/></svg><span data-i18n="top.copy"></span></button>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btnUndo" data-i18n-title="top.undo" disabled><svg class="icon"><use href="#i-undo"/></svg></button>
+      <button class="icon-btn" id="btnRedo" data-i18n-title="top.redo" disabled><svg class="icon"><use href="#i-redo"/></svg></button>
+    </div>
+    <span class="spacer"></span>
+    <div class="tb-group">
+      <button class="icon-btn" id="btnZoomOut" data-i18n-title="top.zoom_out"><svg class="icon"><use href="#i-zoom-out"/></svg></button>
+      <button class="zoom-chip" id="btnZoomReset" data-i18n-title="top.zoom_reset">100%</button>
+      <button class="icon-btn" id="btnZoomIn" data-i18n-title="top.zoom_in"><svg class="icon"><use href="#i-zoom-in"/></svg></button>
+      <button class="icon-btn" id="btnFit" data-i18n-title="top.fit"><svg class="icon"><use href="#i-fit"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button class="chip" id="btnLang">TH</button>
+      <button class="icon-btn" id="btnTheme" data-i18n-title="top.theme"><svg class="icon"><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="library" id="library"></aside>
+
+    <section class="stage" id="stage">
+      <canvas id="view"></canvas>
+      <textarea id="textEditor" class="text-editor" spellcheck="false" hidden></textarea>
+
+      <div class="tool-strip" id="toolStrip" hidden>
+        <button class="tool" data-tool="text" data-i18n-title="tool.text_hint"><svg class="icon"><use href="#i-text"/></svg><span data-i18n="tool.text"></span></button>
+        <button class="tool" data-tool="date" data-i18n-title="tool.date_hint"><svg class="icon"><use href="#i-calendar"/></svg><span data-i18n="tool.date"></span></button>
+        <button class="tool" data-tool="image" data-i18n-title="tool.image_hint"><svg class="icon"><use href="#i-image"/></svg><span data-i18n="tool.image"></span></button>
+        <span class="sep"></span>
+        <button class="tool" data-tool="crop" data-i18n-title="tool.crop_hint"><svg class="icon"><use href="#i-crop"/></svg><span data-i18n="tool.crop"></span></button>
+        <button class="tool icon-only" data-tool="rotate-left" data-i18n-title="tool.rotate_left"><svg class="icon"><use href="#i-rotate-left"/></svg></button>
+        <button class="tool icon-only" data-tool="rotate-right" data-i18n-title="tool.rotate_right"><svg class="icon"><use href="#i-rotate-right"/></svg></button>
+      </div>
+
+      <div class="crop-bar" id="cropBar" hidden>
+        <span class="label" data-i18n="crop.ratio"></span>
+        <button class="chip" data-ratio="free" data-i18n="crop.free"></button>
+        <button class="chip" data-ratio="card" data-i18n="crop.card"></button>
+        <button class="chip" data-ratio="a4" data-i18n="crop.a4"></button>
+        <button class="chip" data-ratio="1" >1:1</button>
+        <button class="chip" data-ratio="4:3">4:3</button>
+        <span class="sep"></span>
+        <button class="btn" data-crop="cancel" data-i18n="common.cancel"></button>
+        <button class="btn primary" data-crop="apply"><svg class="icon"><use href="#i-check"/></svg><span data-i18n="crop.apply"></span></button>
+      </div>
+
+      <div class="empty" id="empty">
+        <svg class="icon empty-icon"><use href="#i-image"/></svg>
+        <h2 data-i18n="empty.title"></h2>
+        <p data-i18n="empty.body"></p>
+        <div class="empty-actions">
+          <button class="btn primary" id="emptyOpen"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
+          <button class="btn" id="emptyLink"><svg class="icon"><use href="#i-folder"/></svg><span data-i18n="lib.link"></span></button>
+        </div>
+      </div>
+      <div class="drop-hint" id="dropHint" hidden><span data-i18n="empty.drop"></span></div>
+    </section>
+
+    <aside class="side" id="side">
+      <div id="props"></div>
+      <div id="templates"></div>
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <span id="stFile" class="st-file"></span>
+    <span id="stSize"></span>
+    <span class="spacer"></span>
+    <span id="stHint" class="st-hint"></span>
+    <span id="stZoom"></span>
+  </footer>
+</div>
+
+<div id="dragGhost" class="drag-ghost" hidden></div>
+<div id="toasts" class="toasts"></div>
+<div id="modalRoot"></div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+</body>
+</html>
