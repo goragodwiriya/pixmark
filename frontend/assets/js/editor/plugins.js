@@ -1,10 +1,10 @@
 // Plugins: small scripts the user puts in <config>/plugins/*.js. Each one
-// calls window.Editor.plugin.register({...}) and shows up as a card in the
+// calls window.Pixmark.plugin.register({...}) and shows up as a card in the
 // AI panel. A plugin gets the finished or the base picture as a canvas and
 // may give back a new one - so a local AI model, a web service of the
 // user's choosing or any other tool can be wired in without changing the app.
 //
-//   Editor.plugin.register({
+//   Pixmark.plugin.register({
 //     id: 'my-tool', name: 'My tool', description: '...', icon: 'sparkle',
 //     async run(ctx) {
 //       const canvas = await ctx.picture();      // or ctx.base()
@@ -71,8 +71,11 @@ export async function runPlugin(id) {
 
 /** Load the user's plugins once at start. */
 export async function loadPlugins() {
-  window.Editor = window.Editor || {};
-  window.Editor.plugin = { register };
+  // Pixmark.plugin.register(...); Editor is the older name, kept for plugins
+  // written before the rename.
+  window.Pixmark = window.Pixmark || {};
+  window.Pixmark.plugin = { register };
+  window.Editor = window.Pixmark;
   let names = [];
   try { names = await call('app.plugins'); } catch { return; }
   for (const name of names) {

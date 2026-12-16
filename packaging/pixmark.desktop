@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Pixmark
+GenericName=Image Editor
+GenericName[th]=แต่งรูปและลงชื่อ
+Comment=Sign, stamp and edit pictures straight from your own folders
+Comment[th]=เขียนข้อความ วางลายเซ็นหรือตรายาง และแต่งรูป จากโฟลเดอร์ที่เก็บรูปอยู่แล้ว
+Exec=pixmark %f
+MimeType=image/jpeg;image/png;image/webp;image/avif;image/gif;image/bmp;
+Icon=pixmark
+Terminal=false
+Categories=Graphics;RasterGraphics;2DGraphics;Photography;
+Keywords=signature;sign;stamp;id card;copy;watermark;crop;resize;annotate;ลายเซ็น;สำเนา;บัตรประชาชน;ลายน้ำ;แต่งรูป;
+StartupWMClass=pixmark
+StartupNotify=true

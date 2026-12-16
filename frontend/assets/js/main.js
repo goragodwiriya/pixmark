@@ -28,7 +28,7 @@ import { openBatch } from './dialogs/batch.js';
 
 // The order of the rail: imports above register panels in file order, so
 // the rail is sorted here into the order people use them.
-const RAIL_ORDER = ['layers', 'crop', 'adjust', 'enhance', 'filters', 'effects', 'text', 'image', 'shapes', 'lines', 'annotate', 'draw', 'watermark', 'background', 'stamps', 'export', 'history', 'info', 'ai'];
+const RAIL_ORDER = ['layers', 'crop', 'resize', 'adjust', 'enhance', 'filters', 'effects', 'text', 'image', 'shapes', 'lines', 'annotate', 'draw', 'watermark', 'background', 'stamps', 'export', 'history', 'info', 'ai'];
 
 // ── drop and paste ─────────────────────────────────────────────────────────
 
@@ -351,6 +351,7 @@ function hint() {
 }
 
 function wireStatus() {
+  $('#stSize').addEventListener('click', () => { if (doc.open) showPanel('resize', { user: true }); });
   const update = () => {
     const open = doc.open;
     $('#empty').hidden = open;
@@ -362,7 +363,7 @@ function wireStatus() {
     $('#stFile').textContent = open ? (doc.path || doc.name) + (isDirty() ? ' •' : '') : '';
     $('#stFile').title = doc.path || '';
     $('#stSize').textContent = open ? `${doc.width} × ${doc.height}` : '';
-    document.title = open ? `${isDirty() ? '• ' : ''}${doc.name} — Editor` : 'Editor';
+    document.title = open ? `${isDirty() ? '• ' : ''}${doc.name} — Pixmark` : 'Pixmark';
     hint();
   };
   let lastDirty = false;

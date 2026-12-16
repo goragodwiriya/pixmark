@@ -11,13 +11,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
 // AppName names the config and cache folders.
-const AppName = "img-editor"
+const AppName = "pixmark"
+
+// LegacyName is the name the app had before; its folders are moved over once.
+const LegacyName = "img-editor"
 
 const maxRecent = 30
 
@@ -77,7 +81,7 @@ func Defaults() Settings {
 }
 
 // Open loads the config folder, creating it when needed. An empty dir means
-// <user config dir>/img-editor.
+// <user config dir>/pixmark.
 func Open(dir string) (*Store, error) {
 	if dir == "" {
 		base, err := os.UserConfigDir()
@@ -383,4 +387,48 @@ func writeJSON(path string, value any) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// MoveLegacyDirs renames <base>/img-editor to <base>/pixmark in each base
+// folder, so settings, stamps, thumbnails and the page's own storage carry
+// over to the new name. It does nothing when the new folder exists already
+// or the old one does not. Returns the folders it moved.
+func MoveLegacyDirs(bases ...string) []string {
+	var moved []string
+	for _, base := range bases {
+		if base == "" {
+			continue
+		}
+		old, cur := filepath.Join(base, LegacyName), filepath.Join(base, AppName)
+		if _, err := os.Lstat(cur); err == nil {
+			continue
+		}
+		if info, err := os.Lstat(old); err != nil || !info.IsDir() {
+			continue
+		}
+		if os.Rename(old, cur) == nil {
+			moved = append(moved, cur)
+		}
+	}
+	return moved
+}
+
+// DefaultBases lists the user's config and cache folders and, on Linux, the
+// data folder where WebKitGTK keeps the page's local storage.
+func DefaultBases() []string {
+	var out []string
+	if d, err := os.UserConfigDir(); err == nil {
+		out = append(out, d)
+	}
+	if d, err := os.UserCacheDir(); err == nil {
+		out = append(out, d)
+	}
+	if runtime.GOOS == "linux" {
+		if d := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(d) {
+			out = append(out, d)
+		} else if h, err := os.UserHomeDir(); err == nil {
+			out = append(out, filepath.Join(h, ".local", "share"))
+		}
+	}
+	return out
 }

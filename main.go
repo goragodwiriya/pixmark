@@ -1,4 +1,4 @@
-// Editor (img-editor): put text and pictures - a signature, a stamp - on top
+// Pixmark: put text and pictures - a signature, a stamp - on top
 // of an image, straight from the folders where the images already live.
 // The interface is plain HTML, CSS and JavaScript in frontend/, shown in the
 // system webview by Wails; reading folders, thumbnails, saving, PDF and the
@@ -18,6 +18,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
+	"github.com/goragodwiriya/editor/internal/config"
 	"github.com/goragodwiriya/editor/internal/library"
 )
 
@@ -37,9 +38,9 @@ type launchOptions struct {
 
 func parseLaunch(args []string, cwd string) (launchOptions, error) {
 	var launch launchOptions
-	flags := flag.NewFlagSet("img-editor", flag.ContinueOnError)
-	flags.StringVar(&launch.configDir, "config", "", "config folder (default: <user config dir>/img-editor)")
-	flags.StringVar(&launch.cacheDir, "cache", "", "thumbnail cache folder (default: <user cache dir>/img-editor/thumbs)")
+	flags := flag.NewFlagSet("pixmark", flag.ContinueOnError)
+	flags.StringVar(&launch.configDir, "config", "", "config folder (default: <user config dir>/pixmark)")
+	flags.StringVar(&launch.cacheDir, "cache", "", "thumbnail cache folder (default: <user cache dir>/pixmark/thumbs)")
 	flags.StringVar(&launch.serve, "serve", "", "run in the browser instead of a window, e.g. --serve 127.0.0.1:8765")
 	flags.BoolVar(&launch.version, "version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
@@ -75,10 +76,14 @@ func main() {
 		die(err)
 	}
 	if launch.version {
-		fmt.Println("img-editor", Version)
+		fmt.Println("pixmark", Version)
 		return
 	}
 
+	if launch.configDir == "" && launch.cacheDir == "" {
+		// The app was called img-editor before: keep the user's folders.
+		config.MoveLegacyDirs(config.DefaultBases()...)
+	}
 	app, err := NewApp(launch.configDir, launch.cacheDir, launch.serve == "")
 	if err != nil {
 		die(err)
@@ -100,7 +105,7 @@ func main() {
 	// while the app runs hands it to the open window.
 	profile, _ := filepath.Abs(app.store.Dir)
 	lock := &options.SingleInstanceLock{
-		UniqueId: fmt.Sprintf("img_editor_%x", sha256.Sum256([]byte(profile))),
+		UniqueId: fmt.Sprintf("pixmark_%x", sha256.Sum256([]byte(profile))),
 		OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
 			next, err := parseLaunch(data.Args, data.WorkingDirectory)
 			if err == nil {
@@ -110,7 +115,7 @@ func main() {
 	}
 	icon, _ := files.ReadFile("frontend/assets/icons/icon-512.png")
 	err = wails.Run(&options.App{
-		Title:     "Editor",
+		Title:     "Pixmark",
 		Width:     1440,
 		Height:    900,
 		MinWidth:  900,
@@ -130,7 +135,7 @@ func main() {
 		Linux: &linux.Options{
 			Icon:             icon,
 			WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand,
-			ProgramName:      "img-editor",
+			ProgramName:      "pixmark",
 		},
 	})
 	if err != nil {
@@ -142,6 +147,6 @@ func die(err error) {
 	if err == nil {
 		os.Exit(0)
 	}
-	fmt.Fprintln(os.Stderr, "img-editor:", err)
+	fmt.Fprintln(os.Stderr, "pixmark:", err)
 	os.Exit(1)
 }

@@ -106,7 +106,7 @@ func fetchImage(raw string) (any, error) {
 	if err != nil {
 		return nil, fail("err.bad_url")
 	}
-	req.Header.Set("User-Agent", "img-editor/"+Version)
+	req.Header.Set("User-Agent", "Pixmark/"+Version)
 	req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

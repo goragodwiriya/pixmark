@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Editor</string>
+    <string>Pixmark</string>
     <key>CFBundleDisplayName</key>
-    <string>Editor</string>
+    <string>Pixmark</string>
     <key>CFBundleExecutable</key>
-    <string>img-editor</string>
+    <string>pixmark</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.goragodwiriya.img-editor</string>
+    <string>io.github.goragodwiriya.pixmark</string>
     <key>CFBundleIconFile</key>
-    <string>Editor</string>
+    <string>Pixmark</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>

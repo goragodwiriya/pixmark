@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.goragodwiriya.pixmark</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Pixmark</name>
+  <summary>Sign, stamp and edit pictures from your own folders</summary>
+  <summary xml:lang="th">ลงชื่อ ประทับตรา และแต่งรูป จากโฟลเดอร์ที่เก็บรูปอยู่แล้ว</summary>
+  <description>
+    <p>
+      Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
+      pictures. It crops, turns and resizes them, adjusts light and colour,
+      applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF.
+    </p>
+    <p>
+      Its library points at the folders where your pictures already are:
+      nothing is copied or stored separately.
+    </p>
+  </description>
+  <developer id="io.github.goragodwiriya">
+    <name>Goragod Wiriya</name>
+  </developer>
+  <launchable type="desktop-id">pixmark.desktop</launchable>
+  <provides>
+    <binary>pixmark</binary>
+  </provides>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -608,7 +608,7 @@ func uniquePath(path string) string {
 
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".img-editor-*")
+	tmp, err := os.CreateTemp(dir, ".pixmark-*")
 	if err != nil {
 		return err
 	}

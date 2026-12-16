@@ -37,11 +37,11 @@ func serve(addr string, app *App, handler http.Handler) error {
 	}
 	token := hex.EncodeToString(raw)
 
-	fmt.Printf("img-editor %s: open http://127.0.0.1:%s/?t=%s\n", Version, port, token)
+	fmt.Printf("pixmark %s: open http://127.0.0.1:%s/?t=%s\n", Version, port, token)
 	return http.Serve(ln, guard(port, token, app, handler))
 }
 
-const tokenCookie = "img_editor_token"
+const tokenCookie = "pixmark_token"
 
 // guard checks the Host header and the token, then answers /api/call itself
 // and hands everything else to the asset handler.

@@ -5,7 +5,7 @@
 //   slider  {key, label, min, max, step, unit, def, scale}
 //   number  {key, label, min, max, step, unit}
 //   color   {key, label, swatches}
-//   seg     {key, label, options: [[value, text, title]]}
+//   seg     {key, label, options: [[value, text | {icon}, title]]}
 //   select  {key, label, options: [[value, text]] | () => html}
 //   toggle  {key, label}
 //   text    {key, label, multiline, placeholder}
@@ -39,7 +39,12 @@ function fieldHtml(f, i) {
     case 'color':
       return row(`${label(f)}<input type="color" data-key="${key}">${f.swatches === false ? '' : `<div class="swatches">${COLORS.map((c) => `<button class="swatch" data-swatch="${key}" data-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`}`);
     case 'seg':
-      return row(`${label(f)}<div class="seg ${f.wide ? 'wide' : ''}" data-seg="${key}">${f.options.map(([value, text, title]) => `<button data-value="${escapeHtml(String(value))}" title="${tx(title || '')}">${text && text.startsWith('<') ? text : tx(text)}</button>`).join('')}</div>`, f.label ? '' : 'seg-row');
+      return row(`${label(f)}<div class="seg ${f.wide ? 'wide' : ''}" data-seg="${key}">${f.options.map(([value, text, title]) => {
+        // An option shown as a picture: [value, {icon}, title]; the title is its name.
+        const inner = text && typeof text === 'object' ? icon(text.icon) : text && text.startsWith('<') ? text : tx(text);
+        const name = title ? tx(title) : '';
+        return `<button data-value="${escapeHtml(String(value))}" title="${name}" ${typeof text === 'object' && name ? `aria-label="${name}" class="glyph"` : ''}>${inner}</button>`;
+      }).join('')}</div>`, f.label ? '' : 'seg-row');
     case 'select': {
       const opts = typeof f.options === 'function' ? f.options() : f.options.map(([value, text]) => `<option value="${escapeHtml(String(value))}">${tx(text)}</option>`).join('');
       return row(`${label(f)}<select class="grow" data-key="${key}">${opts}</select>`);

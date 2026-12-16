@@ -161,6 +161,7 @@ function up() {
 }
 
 async function load({ quiet = false } = {}) {
+  if (!lib.root?.isConnected) return; // the page is going away
   const w = lib.where;
   renderCrumbs();
   try {

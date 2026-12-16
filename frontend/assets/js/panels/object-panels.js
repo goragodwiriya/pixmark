@@ -18,6 +18,9 @@ import { openSignatureDialog } from '../dialogs/signature.js';
 import { pickImages } from '../editor/open.js';
 import { promptDialog } from '../ui.js';
 
+/** Line styles as pictures: the names are long and wrap in a narrow row. */
+const DASH_OPTIONS = [['solid', { icon: 'line-solid' }, 'line.solid'], ['dashed', { icon: 'line-dashed' }, 'line.dashed'], ['dotted', { icon: 'line-dotted' }, 'line.dotted']];
+
 const common = (extra = []) => [
   { type: 'slider', key: 'opacity', label: 'props.opacity', min: 0, max: 100, def: 100, unit: '%', scale: 100 },
   ...extra,
@@ -89,7 +92,7 @@ registerPanel({
         { type: 'number', key: 'size', label: 'props.font_size', min: 4, max: 4000, unit: 'px', when: whenLayer('text') },
         { type: 'toggle', key: 'bold', label: 'props.bold', when: whenLayer('text') },
         { type: 'toggle', key: 'italic', label: 'props.italic', when: whenLayer('text') },
-        { type: 'seg', key: 'align', label: 'props.align', options: [['left', 'props.left'], ['center', 'props.center'], ['right', 'props.right']], when: whenLayer('text') },
+        { type: 'seg', key: 'align', label: 'props.align', options: [['left', { icon: 'align-left' }, 'props.left'], ['center', { icon: 'align-center' }, 'props.center'], ['right', { icon: 'align-right' }, 'props.right']], when: whenLayer('text') },
         { type: 'color', key: 'color', label: 'props.color', when: whenLayer('text') },
         { type: 'slider', key: 'lineHeight', label: 'text.line_height', min: 0.8, max: 3, step: 0.05, def: 1.3, when: whenLayer('text') },
       ],
@@ -246,7 +249,7 @@ registerPanel({
           { type: 'color', key: 'fill', label: 'props.color', when: (g) => !isRegion() && (isMark() || g('fillOn')) },
           { type: 'color', key: 'stroke', label: 'shape.stroke', when: () => true },
           { type: 'number', key: 'strokeWidth', label: 'shape.stroke_width', min: 0, max: 400, step: 0.5, unit: 'px' },
-          { type: 'seg', key: 'dash', label: 'line.dash', options: [['solid', 'line.solid'], ['dashed', 'line.dashed'], ['dotted', 'line.dotted']], when: () => !isMark() },
+          { type: 'seg', key: 'dash', label: 'line.dash', options: DASH_OPTIONS, when: () => !isMark() },
           { type: 'slider', key: 'radius', label: 'shape.radius', min: 0, max: 100, def: 0, unit: '%', when: () => ['rect', 'roundrect', 'pixelate', 'blur'].includes(shapeKind()) },
           { type: 'slider', key: 'sides', label: 'shape.sides', min: 3, max: 12, def: 5, when: () => ['polygon', 'star'].includes(shapeKind()) },
           { type: 'slider', key: 'inner', label: 'shape.inner', min: 15, max: 90, def: 45, unit: '%', when: () => shapeKind() === 'star' },
@@ -317,7 +320,7 @@ registerPanel({
         { type: 'hint', text: 'line.hint' },
         { type: 'color', key: 'color', label: 'props.color' },
         { type: 'number', key: 'width', label: 'line.width', min: 0.5, max: 400, step: 0.5, unit: 'px' },
-        { type: 'seg', key: 'dash', label: 'line.dash', options: [['solid', 'line.solid'], ['dashed', 'line.dashed'], ['dotted', 'line.dotted']] },
+        { type: 'seg', key: 'dash', label: 'line.dash', options: DASH_OPTIONS },
         { type: 'select', key: 'startCap', label: 'line.start', options: CAPS },
         { type: 'select', key: 'endCap', label: 'line.end', options: CAPS },
         { type: 'toggle', key: 'numbered', label: 'line.numbered' },
@@ -378,10 +381,10 @@ registerPanel({
             { act: 'new', arg: 'ellipse', icon: 'circle', text: 'note.ellipse', primary: true },
           ] },
           { type: 'hint', text: 'note.hint' },
-          { type: 'seg', key: 'shape', label: 'note.shape', options: [['rect', 'note.rect'], ['ellipse', 'note.ellipse']] },
+          { type: 'seg', key: 'shape', label: 'note.shape', options: [['rect', { icon: 'square' }, 'note.rect'], ['ellipse', { icon: 'circle' }, 'note.ellipse']] },
           { type: 'raw', html: `<div class="purpose-grid">${Object.entries(NOTE_COLORS).map(([k, c]) => `<button class="purpose" data-act="purpose" data-arg="${k}" data-purpose="${k}"><i style="background:${c}"></i>${escapeHtml(t(`note.${k}`))}</button>`).join('')}</div>` },
-          { type: 'seg', key: 'style', label: 'note.style', options: [['solid', 'line.solid'], ['dashed', 'line.dashed'], ['dotted', 'line.dotted']] },
-          { type: 'seg', key: 'fill', label: 'note.fill', options: [['none', 'note.fill_none'], ['soft', 'note.fill_soft'], ['solid', 'note.fill_solid']] },
+          { type: 'seg', key: 'style', label: 'note.style', options: DASH_OPTIONS },
+          { type: 'seg', key: 'fill', label: 'note.fill', options: [['none', { icon: 'fill-none' }, 'note.fill_none'], ['soft', { icon: 'fill-soft' }, 'note.fill_soft'], ['solid', { icon: 'fill-solid' }, 'note.fill_solid']] },
           { type: 'number', key: 'width', label: 'line.width', min: 0.5, max: 200, step: 0.5, unit: 'px' },
           { type: 'text', key: 'label', label: 'note.label', placeholder: 'note.label_ph' },
           { type: 'raw', html: `<div class="row"><label>${escapeHtml(t('note.connect'))}</label><select class="grow" data-key="connect" data-connect></select></div>`, when: whenLayer('note') },

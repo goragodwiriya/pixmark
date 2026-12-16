@@ -1,0 +1,44 @@
+.TH PIXMARK 1 "December 2026" "Pixmark" "User Commands"
+.SH NAME
+pixmark \- sign, stamp and edit pictures from your own folders
+.SH SYNOPSIS
+.B pixmark
+[\fB\-\-config\fR \fIdir\fR] [\fB\-\-cache\fR \fIdir\fR] [\fIimage\fR]
+.br
+.B pixmark
+\fB\-\-serve\fR \fIaddress\fR
+.br
+.B pixmark
+\fB\-\-version\fR
+.SH DESCRIPTION
+Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
+pictures, crops, turns and resizes them, adjusts light and colour and saves
+PNG, JPG, WebP, AVIF or PDF. Its library points at the folders where the
+pictures already are; nothing is copied.
+.PP
+Given an \fIimage\fR, Pixmark opens it. When Pixmark is running already, the
+image opens in the window that is there.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIdir\fR
+Keep settings, stamps and plugins in \fIdir\fR instead of
+\fI~/.config/pixmark\fR. Each folder is a separate profile.
+.TP
+\fB\-\-cache\fR \fIdir\fR
+Keep thumbnails in \fIdir\fR instead of \fI~/.cache/pixmark/thumbs\fR.
+.TP
+\fB\-\-serve\fR \fIaddress\fR
+Run in a web browser instead of a window, for example
+\fB\-\-serve 127.0.0.1:8765\fR. Pixmark prints a link with a token to open;
+it accepts connections from this computer only.
+.TP
+\fB\-\-version\fR
+Print the version and exit.
+.SH FILES
+.TP
+.I ~/.config/pixmark/
+settings.json (linked folders, favourites, recent files), templates.json
+(stamps) and plugins/ (plugin scripts).
+.TP
+.I ~/.cache/pixmark/
+Thumbnails and downloaded Google Fonts; safe to delete.

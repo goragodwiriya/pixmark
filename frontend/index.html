@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>Editor</title>
+<title>Pixmark</title>
 <link rel="icon" href="assets/icons/app-icon.svg">
 <link rel="stylesheet" href="assets/css/app.css?v={{.Version}}">
 <script>window.BOOT = {{.Boot}};</script>
@@ -89,6 +89,16 @@
   <symbol id="i-flip-v" viewBox="0 0 24 24"><path d="M3 12h18M7 8 17 3v5zM7 16l10 5v-5z"/></symbol>
   <symbol id="i-square" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></symbol>
   <symbol id="i-circle" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
+  <symbol id="i-line-solid" viewBox="0 0 24 24"><path d="M2 12h20" stroke-width="2.2"/></symbol>
+  <symbol id="i-line-dashed" viewBox="0 0 24 24"><path d="M2 12h5M10 12h5M18 12h4" stroke-width="2.2" stroke-linecap="butt"/></symbol>
+  <symbol id="i-line-dotted" viewBox="0 0 24 24"><path d="M3 12h.01M8.5 12h.01M14 12h.01M19.5 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></symbol>
+  <symbol id="i-align-center" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></symbol>
+  <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></symbol>
+  <symbol id="i-fill-none" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></symbol>
+  <symbol id="i-fill-soft" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="currentColor" fill-opacity=".3"/></symbol>
+  <symbol id="i-fill-solid" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-resize" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
   <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -98,7 +108,7 @@
 <div id="app">
   <header class="topbar">
     <button class="icon-btn" id="btnLibrary" data-i18n-title="top.library"><svg class="icon"><use href="#i-sidebar"/></svg></button>
-    <div class="brand"><svg class="icon"><use href="#i-pen"/></svg> Editor</div>
+    <div class="brand"><img class="brand-logo" src="assets/icons/app-icon.svg" alt="" width="22" height="22"> Pixmark</div>
     <div class="tb-group">
       <div class="split">
         <button class="btn" id="btnOpen" data-i18n-title="top.open_hint"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
@@ -194,7 +204,7 @@
 
   <footer class="statusbar">
     <span id="stFile" class="st-file"></span>
-    <span id="stSize"></span>
+    <button id="stSize" class="st-link" data-i18n-title="resize.status_title"></button>
     <span class="spacer"></span>
     <span id="stHint" class="st-hint"></span>
     <span id="stZoom"></span>

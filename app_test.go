@@ -147,7 +147,7 @@ func TestSave(t *testing.T) {
 	if _, err := save(map[string]any{"path": filepath.Join(dir, "x"), "format": "exe"}); errKey(err) != "err.bad_request" {
 		t.Fatalf("bad format: %v", err)
 	}
-	leftovers, _ := filepath.Glob(filepath.Join(dir, ".img-editor-*"))
+	leftovers, _ := filepath.Glob(filepath.Join(dir, ".pixmark-*"))
 	if len(leftovers) != 0 {
 		t.Fatalf("temporary files left: %v", leftovers)
 	}

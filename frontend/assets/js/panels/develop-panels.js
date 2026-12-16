@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { icon, toast, toastError } from '../ui.js';
 import { escapeHtml, debounce } from '../util.js';
 import { doc, events, setDev, commit } from '../editor/doc.js';
-import { registerPanel, formPanel, devSource, view } from './rail.js';
+import { registerPanel, formPanel, devSource, view, showPanel } from './rail.js';
 import { setTool, tool } from '../editor/tools.js';
 import { viewEvents } from '../editor/view.js';
 import { applyCrop, rotateBase, flip, resizeBase, straighten, smartCopyCanvas } from '../editor/actions.js';
@@ -16,20 +16,12 @@ import {
 } from '../editor/pixels.js';
 import { copyCanvas } from '../dialogs/save.js';
 
-// ── crop, turn, resize ─────────────────────────────────────────────────────
+// ── crop and turn ─────────────────────────────────────────────────────
 
 const RATIO_OPTIONS = [
   ['free', 'crop.free'], ['card', 'crop.card'], ['a4', 'A4'], ['1', '1:1'], ['3:4', '3:4'], ['4:3', '4:3'],
   ['16:9', '16:9'], ['9:16', '9:16'], ['2:3', '2:3'], ['3:2', '3:2'],
 ];
-
-const resize = { w: 0, h: 0, lock: true, baseId: -1 };
-
-function resetResize() {
-  resize.w = doc.width;
-  resize.h = doc.height;
-  resize.baseId = doc.baseId;
-}
 
 const cropSource = {
   get(key) {
@@ -40,9 +32,6 @@ const cropSource = {
       case 'ch': return c ? Math.round(c.h) : '';
       case 'straighten': return doc.dev.transform.rotate;
       case 'fill': return doc.dev.transform.fill;
-      case 'rw': if (resize.baseId !== doc.baseId) resetResize(); return resize.w;
-      case 'rh': if (resize.baseId !== doc.baseId) resetResize(); return resize.h;
-      case 'lock': return resize.lock;
     }
     return undefined;
   },
@@ -54,15 +43,6 @@ const cropSource = {
       case 'ch': if (!view.crop) view.startCrop(); view.setCropRect({ h: value }); break;
       case 'straighten': straighten(value, { final }); break;
       case 'fill': setDev((d) => { d.transform.fill = value; }); commit('straighten'); break;
-      case 'lock': resize.lock = value; break;
-      case 'rw':
-        resize.w = Math.max(1, Math.round(value));
-        if (resize.lock) resize.h = Math.max(1, Math.round(resize.w * doc.height / doc.width));
-        break;
-      case 'rh':
-        resize.h = Math.max(1, Math.round(value));
-        if (resize.lock) resize.w = Math.max(1, Math.round(resize.h * doc.width / doc.height));
-        break;
     }
   },
 };
@@ -96,13 +76,8 @@ registerPanel({
       ],
     },
     {
-      title: 'crop.resize', icon: 'fit', fields: [
-        { type: 'number', key: 'rw', label: 'crop.size', min: 1, unit: '×', after: '<input class="num" type="number" min="1" data-key="rh">' },
-        { type: 'toggle', key: 'lock', label: 'crop.lock' },
-        { type: 'buttons', items: [
-          { act: 'pct', arg: 25, text: '25%' }, { act: 'pct', arg: 50, text: '50%' },
-          { act: 'pct', arg: 200, text: '200%' }, { act: 'resize', text: 'crop.resize_apply', primary: true },
-        ] },
+      fields: [
+        { type: 'buttons', items: [{ act: 'go-resize', text: 'crop.go_resize', icon: 'resize' }] },
       ],
     },
   ], cropSource, async (act, el, arg) => {
@@ -116,8 +91,7 @@ registerPanel({
         case 'flip-h': flip('h'); break;
         case 'flip-v': flip('v'); break;
         case 'reset-turn': setDev((d) => { d.transform = { ...DEFAULT_TRANSFORM }; }); commit('straighten'); break;
-        case 'pct': resize.w = Math.round(doc.width * arg / 100); resize.h = Math.round(doc.height * arg / 100); resizeBase(resize.w, resize.h); break;
-        case 'resize': resizeBase(resize.w, resize.h); break;
+        case 'go-resize': showPanel('resize', { user: true }); break;
       }
     } catch (err) { toastError(err); }
   }),
@@ -130,6 +104,108 @@ viewEvents.on('crop-size', debounce(() => {
     if (el !== document.activeElement) el.value = Math.round(el.dataset.key === 'cw' ? view.crop?.w : view.crop?.h) || '';
   });
 }, 30));
+
+// ── resize ─────────────────────────────────────────────────────────────────
+// The picture's own size in pixels. Layers grow and shrink with it. (The
+// export panel's scale changes only the saved file.)
+
+const MAX_SIDE = 20000;
+const MAX_PIXELS = 120e6;
+const rs = { w: 0, h: 0, lock: true, baseId: -1 };
+
+function freshResize() {
+  if (rs.baseId === doc.baseId && rs.w) return;
+  rs.w = doc.width;
+  rs.h = doc.height;
+  rs.baseId = doc.baseId;
+}
+
+const mp = (w, h) => `${(w * h / 1e6).toFixed(w * h >= 1e7 ? 0 : 1)} MP`;
+
+registerPanel({
+  id: 'resize', icon: 'resize', title: 'panel.resize', short: 'panel.resize_short', group: 'picture',
+  build(el) {
+    const e = (k) => escapeHtml(t(k));
+    el.innerHTML = `<div class="panel">
+      <h3>${icon('resize')}${e('panel.resize')}</h3>
+      <div class="estimate"><span>${e('resize.now')}</span><b data-now>—</b></div>
+      <div class="row"><label>${e('resize.width')}</label><input class="num grow" type="number" min="1" max="${MAX_SIDE}" data-rw><span class="unit">px</span></div>
+      <div class="row"><label>${e('resize.height')}</label><input class="num grow" type="number" min="1" max="${MAX_SIDE}" data-rh><span class="unit">px</span></div>
+      <label class="row toggle"><input type="checkbox" data-lock><span>${e('crop.lock')}</span></label>
+      <div class="row slider-row"><label>${e('resize.scale')}</label><input class="grow" type="range" min="5" max="400" data-pct><output data-pct-out></output></div>
+      <h4>${e('resize.percent')}</h4>
+      <div class="btn-row">${[25, 50, 75, 150, 200].map((p) => `<button class="btn small" data-pct-set="${p}">${p}%</button>`).join('')}</div>
+      <h4>${e('resize.long')}</h4>
+      <div class="btn-row">${[800, 1280, 1920, 2560, 3840].map((n) => `<button class="btn small" data-long="${n}">${n}</button>`).join('')}</div>
+      <div class="estimate"><span>${e('resize.result')}</span><b data-result>—</b></div>
+      <div class="btn-row">
+        <button class="btn primary" data-apply>${icon('check', 'icon-sm')}<span>${e('resize.apply')}</span></button>
+        <button class="btn" data-reset>${icon('refresh', 'icon-sm')}<span>${e('common.reset')}</span></button>
+      </div>
+      <p class="hint">${e('resize.hint')}</p>
+    </div>`;
+    const $ = (sel) => el.querySelector(sel);
+    const show = () => {
+      const on = doc.open;
+      el.querySelectorAll('input, button').forEach((b) => { b.disabled = !on; });
+      if (!on) { $('[data-now]').textContent = '—'; $('[data-result]').textContent = '—'; return; }
+      $('[data-now]').textContent = `${doc.width} × ${doc.height} px · ${mp(doc.width, doc.height)}`;
+      if ($('[data-rw]') !== document.activeElement) $('[data-rw]').value = rs.w;
+      if ($('[data-rh]') !== document.activeElement) $('[data-rh]').value = rs.h;
+      $('[data-lock]').checked = rs.lock;
+      const px = Math.round(rs.w / doc.width * 100), py = Math.round(rs.h / doc.height * 100);
+      if ($('[data-pct]') !== document.activeElement) $('[data-pct]').value = px;
+      $('[data-pct-out]').textContent = px === py ? `${px}%` : `${px}×${py}%`;
+      const same = rs.w === doc.width && rs.h === doc.height;
+      $('[data-result]').textContent = same ? e('resize.same') : `${rs.w} × ${rs.h} px · ${mp(rs.w, rs.h)}`;
+      $('[data-apply]').disabled = same;
+    };
+    const setW = (w) => {
+      rs.w = Math.max(1, Math.round(w));
+      if (rs.lock) rs.h = Math.max(1, Math.round(rs.w * doc.height / doc.width));
+    };
+    const setH = (h) => {
+      rs.h = Math.max(1, Math.round(h));
+      if (rs.lock) rs.w = Math.max(1, Math.round(rs.h * doc.width / doc.height));
+    };
+    const scaleTo = (pct) => {
+      rs.w = Math.max(1, Math.round(doc.width * pct / 100));
+      rs.h = Math.max(1, Math.round(doc.height * pct / 100));
+    };
+    el.addEventListener('input', (ev) => {
+      if (!doc.open) return;
+      freshResize();
+      const n = Number(ev.target.value);
+      if (ev.target.matches('[data-rw]') && n > 0) setW(n);
+      else if (ev.target.matches('[data-rh]') && n > 0) setH(n);
+      else if (ev.target.matches('[data-pct]') && n > 0) scaleTo(n);
+      else if (ev.target.matches('[data-lock]')) {
+        rs.lock = ev.target.checked;
+        if (rs.lock) setW(rs.w);
+      }
+      show();
+    });
+    el.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b || !doc.open) return;
+      freshResize();
+      if (b.dataset.pctSet) scaleTo(Number(b.dataset.pctSet));
+      else if (b.dataset.long) {
+        const n = Number(b.dataset.long);
+        if (doc.width >= doc.height) { rs.w = n; rs.h = Math.max(1, Math.round(n * doc.height / doc.width)); } else { rs.h = n; rs.w = Math.max(1, Math.round(n * doc.width / doc.height)); }
+      } else if (b.hasAttribute('data-reset')) { rs.w = doc.width; rs.h = doc.height; }
+      else if (b.hasAttribute('data-apply')) {
+        if (rs.w > MAX_SIDE || rs.h > MAX_SIDE || rs.w * rs.h > MAX_PIXELS) { toast(t('resize.too_big'), { type: 'error' }); return; }
+        resizeBase(rs.w, rs.h);
+        rs.baseId = -1;
+        freshResize();
+        toast(t('resize.done', { size: `${doc.width} × ${doc.height}` }), { type: 'ok' });
+      }
+      show();
+    });
+    return () => { if (doc.open) freshResize(); show(); };
+  },
+});
 
 // ── adjust ─────────────────────────────────────────────────────────────────
 

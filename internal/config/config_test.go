@@ -158,3 +158,30 @@ func TestTemplates(t *testing.T) {
 		t.Fatalf("after delete: %+v", list)
 	}
 }
+
+func TestMoveLegacyDirs(t *testing.T) {
+	base := t.TempDir()
+	old := filepath.Join(base, LegacyName)
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(old, "settings.json"), []byte(`{"roots":[]}`), 0o600)
+	moved := MoveLegacyDirs(base, "")
+	if len(moved) != 1 || moved[0] != filepath.Join(base, AppName) {
+		t.Fatalf("moved %v", moved)
+	}
+	if _, err := os.Stat(filepath.Join(base, AppName, "settings.json")); err != nil {
+		t.Fatal("settings did not move:", err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("old folder still there")
+	}
+	// Both present: the new one wins and the old one is left alone.
+	_ = os.MkdirAll(old, 0o700)
+	if moved := MoveLegacyDirs(base); len(moved) != 0 {
+		t.Fatalf("moved over an existing folder: %v", moved)
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal("old folder touched:", err)
+	}
+}

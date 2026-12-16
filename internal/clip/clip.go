@@ -32,7 +32,7 @@ func runWithInput(data []byte, name string, args ...string) error {
 
 // viaTempFile writes data to a temporary PNG and passes its path to run.
 func viaTempFile(data []byte, run func(path string) error) error {
-	f, err := os.CreateTemp("", "img-editor-*.png")
+	f, err := os.CreateTemp("", "pixmark-*.png")
 	if err != nil {
 		return err
 	}
