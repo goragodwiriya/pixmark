@@ -3,8 +3,7 @@
 #
 #   sh scripts/package-deb.sh <version>      → build/pixmark_<version>_<arch>.deb
 #
-# MAINTAINER="Name <email>" overrides the maintainer, which is taken from
-# git's user.name and user.email otherwise. Needs dpkg-deb; dpkg-shlibdeps
+# MAINTAINER="Name <email>" overrides the maintainer. Needs dpkg-deb; dpkg-shlibdeps
 # (package dpkg-dev) works out the library versions when it is there.
 set -eu
 
@@ -13,7 +12,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 bin="$here/build/bin/pixmark"
 [ -x "$bin" ] || { echo "no $bin: run make build first" >&2; exit 1; }
 arch=$(dpkg --print-architecture)
-maint=${MAINTAINER:-"$(git -C "$here" config user.name) <$(git -C "$here" config user.email)>"}
+maint=${MAINTAINER:-"Goragod Wiriya <admin@goragod.com>"}
 out="$here/build/pixmark_${version}_${arch}.deb"
 
 work=$(mktemp -d)

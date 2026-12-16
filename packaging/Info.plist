@@ -22,6 +22,8 @@
     <string>10.15.0</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.graphics-design</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Goragod Wiriya. MIT License.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

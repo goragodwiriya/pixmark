@@ -189,7 +189,7 @@ sudo apt install ./build/pixmark_0.1.0_amd64.deb
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
 รายการไลบรารีที่ต้องใช้คำนวณจากตัวโปรแกรมด้วย `dpkg-shlibdeps` (แพ็กเกจ `dpkg-dev`) ติดตั้งได้บน Debian 12+, Ubuntu 22.04+ และ Mint 21+ (ทดสอบแล้วบน Mint 22.3)
-ผู้ดูแลแพ็กเกจ (Maintainer) ใช้ `user.name` และ `user.email` ของ git ถ้าจะเปลี่ยนให้สั่ง `make deb MAINTAINER="ชื่อ <อีเมล>"`
+ผู้ดูแลแพ็กเกจ (Maintainer) คือ Goragod Wiriya <admin@goragod.com> ถ้าจะเปลี่ยนให้สั่ง `make deb MAINTAINER="ชื่อ <อีเมล>"`
 ถอนการติดตั้งด้วย `sudo apt remove pixmark` ค่าตั้งและตรายางใน `~/.config/pixmark` ยังอยู่
 
 เปิดรูปจาก command line หรือจากเมนู "เปิดด้วย" ของตัวจัดการไฟล์ได้:
@@ -233,3 +233,8 @@ pixmark --serve 127.0.0.1:8765
 - ยังไม่มีการดัดภาพเอียง (perspective) สำหรับรูปบัตรที่ถ่ายเฉียง
 - WebKitGTK ไม่มี `ctx.filter` และเขียน WebP/AVIF เองไม่ได้ การปรับแสงสีจึงคำนวณทีละพิกเซลใน JavaScript (รูปใหญ่ใช้ worker) และ WebP/AVIF เข้ารหัสฝั่ง Go
 - ถ่ายจากกล้องต้องให้สิทธิ์กล้องกับโปรแกรมก่อน บางระบบ WebKitGTK ไม่เปิดให้ใช้กล้อง
+
+## ไลเซนส์
+
+[MIT](LICENSE) © 2026 Goragod Wiriya
+ฟอนต์ไทยที่ฝังมาในโปรแกรม (Sarabun, Kanit, Charm, Mali, Sriracha) ใช้ SIL Open Font License 1.1 ดู `frontend/assets/fonts/licenses/`

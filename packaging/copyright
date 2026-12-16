@@ -1,25 +1,48 @@
-Pixmark
-Copyright 2026 Goragod Wiriya. All rights reserved.
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Pixmark
+Upstream-Contact: Goragod Wiriya <admin@goragod.com>
 
-/usr/bin/pixmark also contains the following, each under its own licence:
+Files: *
+Copyright: 2026 Goragod Wiriya <admin@goragod.com>
+License: Expat
 
-Fonts Sarabun, Kanit, Charm and Mali
-  Copyright 2018-2020 The Sarabun, Kanit, Charm and Mali Project Authors
-  (Cadson Demak)
-Font Sriracha
-  Copyright 2015 Cadson Demak, 2014 Pablo Impallari
-  All five: SIL Open Font License, Version 1.1 -
-  https://openfontlicense.org
-
-Wails v2 - Copyright 2018-present Lea Anthony - MIT licence
-github.com/gen2brain/webp and github.com/gen2brain/avif - Copyright 2024
-  gen2brain - MIT licence. They contain, compiled to WebAssembly:
-  libwebp (BSD-3-Clause), libavif, aom and dav1d (BSD-2-Clause), run with
-  wazero (Apache-2.0)
-github.com/rwcarlsen/goexif - Copyright 2012 Robert Carlsen & Contributors
-  - BSD-2-Clause
-github.com/fsnotify/fsnotify, golang.org/x/image and the Go standard
-  library - Copyright The Go Authors and contributors - BSD-3-Clause
-
-The BSD and Apache-2.0 licence texts are in /usr/share/common-licenses;
-the MIT licence is at https://opensource.org/license/mit
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in
+ all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+Comment:
+ /usr/bin/pixmark also contains the following, each under its own licence:
+ .
+ Fonts Sarabun, Kanit, Charm and Mali - Copyright 2018-2020 The Sarabun,
+ Kanit, Charm and Mali Project Authors (Cadson Demak); font Sriracha -
+ Copyright 2015 Cadson Demak, 2014 Pablo Impallari. All five: SIL Open Font
+ License, Version 1.1 (https://openfontlicense.org).
+ .
+ Wails v2 - Copyright 2018-present Lea Anthony - MIT (Expat).
+ .
+ github.com/gen2brain/webp and github.com/gen2brain/avif - Copyright 2024
+ gen2brain - MIT (Expat). They contain, compiled to WebAssembly, libwebp
+ (BSD-3-Clause), libavif, aom and dav1d (BSD-2-Clause), run with wazero
+ (Apache-2.0).
+ .
+ github.com/rwcarlsen/goexif - Copyright 2012 Robert Carlsen & Contributors -
+ BSD-2-Clause.
+ .
+ github.com/fsnotify/fsnotify, golang.org/x/image and the Go standard
+ library - Copyright The Go Authors and contributors - BSD-3-Clause.
+ .
+ The BSD and Apache-2.0 licence texts are in /usr/share/common-licenses.

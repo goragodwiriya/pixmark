@@ -2,6 +2,7 @@
 <component type="desktop-application">
   <id>io.github.goragodwiriya.pixmark</id>
   <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
   <name>Pixmark</name>
   <summary>Sign, stamp and edit pictures from your own folders</summary>
   <summary xml:lang="th">ลงชื่อ ประทับตรา และแต่งรูป จากโฟลเดอร์ที่เก็บรูปอยู่แล้ว</summary>
