@@ -211,7 +211,7 @@ async function toggleFullscreen() {
     else if (document.fullscreenElement) await document.exitFullscreen();
   } catch { /* not allowed */ }
   $('#btnFullscreen').classList.toggle('active', fullscreen);
-  requestAnimationFrame(() => view.fit());
+  requestAnimationFrame(() => requestAnimationFrame(() => view.fit())); // after the resize observer
 }
 
 function wireViewAids() {
@@ -441,6 +441,10 @@ function setLibMode(mode) {
   if (mode !== 'full' && !doc.open) mode = 'full';
   if (mode !== 'full') { libSide = mode; localStorage.setItem(LIB_KEY, mode); }
   const main = $('.main');
+  // Hidden and side give the picture a different width: fit it again. Back
+  // from full screen the width is what it was, so the zoom stays.
+  const was = main.classList.contains('lib-full') ? 'full' : main.classList.contains('lib-hidden') ? 'hidden' : 'side';
+  if (doc.open && was !== 'full' && mode !== 'full' && was !== mode) requestAnimationFrame(() => requestAnimationFrame(() => view.fit())); // after the resize observer
   main.classList.toggle('lib-hidden', mode === 'hidden');
   main.classList.toggle('lib-full', mode === 'full');
   $('#libMode').querySelectorAll('[data-lib-mode]').forEach((b) => {

@@ -115,7 +115,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .tb-group:first-of-type { border-left: 0; }
 
 .main { display: grid; grid-template-columns: 290px 1fr 360px; min-height: 0; }
-.main.lib-hidden { grid-template-columns: 0 1fr 360px; }
+/* The hidden library leaves the grid, so two columns remain: picture and side. */
+.main.lib-hidden { grid-template-columns: 1fr 360px; }
 .main.lib-hidden .library { display: none; }
 /* Full-screen library: only the library, to find and pick pictures. */
 .main.lib-full { grid-template-columns: 1fr; }
