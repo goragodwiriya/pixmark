@@ -1,10 +1,10 @@
-// The library: a view onto folders the user linked, plus starred and
+// The library: a view onto folders the user linked, plus starred, tagged and
 // recently opened files. Nothing is imported or copied - every card is the
 // real file, and the Go side tells us when a folder on screen changes.
 
 import { app, call, thumbUrl, onEvent } from '../api.js';
 import { t } from '../i18n.js';
-import { $, icon, toast, toastError, promptDialog, confirmDialog } from '../ui.js';
+import { $, icon, toast, toastError, promptDialog, confirmDialog, modal } from '../ui.js';
 import { escapeHtml, basename, dirname } from '../util.js';
 import { doc } from '../editor/doc.js';
 import { view } from '../editor/view.js';
@@ -12,7 +12,7 @@ import { placeImage } from '../editor/actions.js';
 
 const lib = {
   root: null,
-  where: { kind: 'recent' }, // {kind: 'fav'|'recent'} or {kind: 'root', id, dir}
+  where: { kind: 'recent' }, // {kind: 'fav'|'recent'}, {kind: 'tag', tag} or {kind: 'root', id, dir}
   entries: [],
   filter: '',
   open: null, // (path, mod) => opens a picture; set by main.js
@@ -89,7 +89,115 @@ function renderSources() {
     ${s.roots.map((r) => item(`data-src="root" data-id="${r.id}" title="${escapeHtml(r.path)}"`, icon('folder'), r.name,
       `<button class="icon-btn small" data-root-menu="${r.id}" title="${escapeHtml(t('lib.folder_menu'))}">${icon('more')}</button>`,
       w.kind === 'root' && w.id === r.id)).join('')}
-    <button class="btn small block lib-link" data-link>${icon('plus')}<span>${escapeHtml(t('lib.link'))}</span></button>`;
+    <button class="btn small block lib-link" data-link>${icon('plus')}<span>${escapeHtml(t('lib.link'))}</span></button>
+    <div class="lib-title lib-tags-title"><span>${escapeHtml(t('lib.tags'))}</span></div>
+    ${allTags().map(({ name, count }) => item(`data-src="tag" data-tag="${escapeHtml(name)}"`, icon('tag'), name,
+      `<span class="count">${count}</span><button class="icon-btn small" data-tag-menu="${escapeHtml(name)}" title="${escapeHtml(t('lib.tag_menu'))}">${icon('more')}</button>`,
+      w.kind === 'tag' && sameTag(w.tag, name))).join('') || `<p class="hint lib-tags-hint">${escapeHtml(t('lib.no_tags'))}</p>`}`;
+}
+
+// ── tags ───────────────────────────────────────────────────────────────────
+
+const sameTag = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+
+/** The tags of one file (paths match case-insensitively on Windows). */
+function tagsOf(path) {
+  const all = app.settings.tags || {};
+  if (all[path]) return all[path];
+  const key = Object.keys(all).find((p) => samePath(p, path));
+  return key ? all[key] : [];
+}
+
+/** Every tag in use with how many files carry it, A to Z. */
+function allTags() {
+  const seen = new Map();
+  for (const tags of Object.values(app.settings.tags || {})) {
+    for (const name of tags) {
+      const k = name.toLowerCase();
+      const e = seen.get(k) || { name, count: 0 };
+      e.count++;
+      seen.set(k, e);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, app.settings.language || 'th'));
+}
+
+const splitTags = (text) => text.split(/[,،、\n]/).map((x) => x.trim()).filter(Boolean);
+
+async function saveTags(path, tags) {
+  app.settings.tags = await call('lib.setTags', { path, tags });
+  afterTagChange();
+}
+
+function afterTagChange() {
+  const w = lib.where;
+  if (w.kind === 'tag' && !allTags().some((x) => sameTag(x.name, w.tag))) return go({ kind: 'recent' });
+  renderSources();
+  if (w.kind === 'tag') load({ quiet: true });
+  else renderGrid();
+}
+
+/** Tag one picture: type tags, or click ones already in use. */
+async function editTags(path) {
+  const current = tagsOf(path);
+  const known = allTags();
+  let input;
+  const v = await modal({
+    title: t('lib.tags_of', { name: basename(path) }),
+    body: `<input type="text" id="tagInput" value="${escapeHtml(current.join(', '))}" placeholder="${escapeHtml(t('lib.tags_placeholder'))}">
+      <p class="hint">${escapeHtml(t('lib.tags_hint'))}</p>
+      ${known.length ? `<div class="tag-picks">${known.map(({ name }) =>
+        `<button type="button" class="tag-chip" data-pick="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('')}</div>` : ''}`,
+    buttons: [
+      { label: t('common.cancel'), value: null },
+      { label: t('common.save'), value: 'ok', primary: true },
+    ],
+    onOpen: (root) => {
+      input = $('#tagInput', root);
+      const mark = () => {
+        const now = splitTags(input.value);
+        root.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', now.some((x) => sameTag(x, b.dataset.pick))));
+      };
+      input.addEventListener('input', mark);
+      root.querySelector('.tag-picks')?.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pick]');
+        if (!b) return;
+        const now = splitTags(input.value);
+        const next = now.some((x) => sameTag(x, b.dataset.pick)) ? now.filter((x) => !sameTag(x, b.dataset.pick)) : [...now, b.dataset.pick];
+        input.value = next.join(', ');
+        mark();
+        input.focus();
+      });
+      mark();
+    },
+  });
+  if (v !== 'ok') return;
+  try { await saveTags(path, splitTags(input.value)); } catch (err) { toastError(err); }
+}
+
+async function tagMenu(name) {
+  const choice = await modal({
+    title: `#${name}`,
+    body: `<p class="hint">${escapeHtml(t('lib.tag_menu_hint'))}</p>`,
+    buttons: [
+      { label: t('lib.tag_delete'), value: 'delete', danger: true },
+      { label: t('lib.tag_rename'), value: 'rename', primary: true },
+    ],
+  });
+  try {
+    if (choice === 'rename') {
+      const to = await promptDialog(t('lib.tag_rename'), name);
+      if (!to || to === name) return;
+      app.settings.tags = await call('lib.renameTag', { from: name, to });
+      if (lib.where.kind === 'tag' && sameTag(lib.where.tag, name)) lib.where = { kind: 'tag', tag: to.trim() };
+      afterTagChange();
+    } else if (choice === 'delete') {
+      const n = allTags().find((x) => sameTag(x.name, name))?.count || 0;
+      if (!(await confirmDialog(t('lib.tag_delete_confirm', { name, n }), { ok: t('lib.tag_delete'), danger: true }))) return;
+      app.settings.tags = await call('lib.deleteTag', { tag: name });
+      afterTagChange();
+    }
+  } catch (err) { toastError(err); }
 }
 
 async function onSourceClick(e) {
@@ -98,13 +206,15 @@ async function onSourceClick(e) {
   if (e.target.closest('[data-link]')) return linkFolder();
   const menu = e.target.closest('[data-root-menu]');
   if (menu) return rootMenu(menu.dataset.rootMenu);
+  const tagBtn = e.target.closest('[data-tag-menu]');
+  if (tagBtn) return tagMenu(tagBtn.dataset.tagMenu);
   const src = e.target.closest('[data-src]');
   if (!src) return;
   if (src.dataset.src === 'root') {
     const r = app.settings.roots.find((x) => x.id === src.dataset.id);
     if (r) go({ kind: 'root', id: r.id, dir: r.path });
   } else {
-    go({ kind: src.dataset.src });
+    go(src.dataset.src === 'tag' ? { kind: 'tag', tag: src.dataset.tag } : { kind: src.dataset.src });
   }
 }
 
@@ -184,7 +294,10 @@ async function load({ quiet = false } = {}) {
     } else {
       const fresh = await call('app.state');
       app.settings = fresh.settings;
-      const paths = w.kind === 'fav' ? app.settings.favorites : app.settings.recent;
+      const paths = w.kind === 'fav' ? app.settings.favorites
+        : w.kind === 'tag' ? Object.keys(app.settings.tags || {}).filter((p) => tagsOf(p).some((x) => sameTag(x, w.tag)))
+          .sort((a, b) => basename(a).localeCompare(basename(b)))
+          : app.settings.recent;
       lib.entries = (await call('lib.files', { paths })).map((f) => ({ ...f, dir: false }));
       call('lib.watch', { dir: '' }).catch(() => {});
       renderSources();
@@ -206,7 +319,7 @@ function renderCrumbs() {
   const box = $('#libCrumbs');
   $('#libUp').disabled = true;
   if (w.kind !== 'root') {
-    box.innerHTML = `<button>${escapeHtml(t(w.kind === 'fav' ? 'lib.favorites' : 'lib.recent'))}</button>`;
+    box.innerHTML = `<button>${escapeHtml(w.kind === 'tag' ? `#${w.tag}` : t(w.kind === 'fav' ? 'lib.favorites' : 'lib.recent'))}</button>`;
     return;
   }
   const r = app.settings.roots.find((x) => x.id === w.id);
@@ -229,11 +342,15 @@ function renderGrid() {
   const grid = $('#libGrid');
   $('#libClear').hidden = lib.where.kind !== 'recent' || !lib.entries.length;
   const favs = new Set(app.settings.favorites || []);
-  const list = lib.entries.filter((e) => !lib.filter || e.name.toLowerCase().includes(lib.filter));
+  // The search box finds names and tags ("#card" or just "card").
+  const q = lib.filter.replace(/^#/, '');
+  const list = lib.entries.filter((e) => !q || e.name.toLowerCase().includes(q)
+    || (!e.dir && tagsOf(e.path).some((x) => x.toLowerCase().includes(q))));
   if (!list.length) {
     const msg = lib.filter ? t('lib.no_match')
       : lib.where.kind === 'fav' ? t('lib.no_favorites')
-        : lib.where.kind === 'recent' ? t('lib.no_recent') : t('lib.no_images');
+        : lib.where.kind === 'recent' ? t('lib.no_recent')
+          : lib.where.kind === 'tag' ? t('lib.no_tagged') : t('lib.no_images');
     grid.innerHTML = `<div class="lib-empty">${escapeHtml(msg)}</div>`;
     return;
   }
@@ -250,13 +367,16 @@ function renderGrid() {
         <div class="actions"><button data-forget title="${escapeHtml(t('lib.forget'))}" class="on">${icon('close', 'icon-sm')}</button></div></div>`;
     }
     const fav = favs.has(e.path);
+    const tags = tagsOf(e.path);
     const title = showFolder ? `${e.name}\n${dirname(e.path)}` : e.name;
     return `<div class="card" data-path="${path}" data-mod="${e.mod || 0}" title="${escapeHtml(title)}">
       <div class="thumb"><img loading="lazy" decoding="async" src="${thumbUrl(e.path, e.mod)}" alt=""></div>
       <div class="label">${name}</div>
+      ${tags.length ? `<div class="tags">${tags.map((x) => `<button class="tag-chip" data-tag-chip="${escapeHtml(x)}" title="#${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
       ${fav && !showFolder ? `<span class="pin">${icon('star')}</span>` : ''}
       <div class="actions">
         ${lib.where.kind === 'recent' ? `<button data-forget title="${escapeHtml(t('lib.forget_recent'))}">${icon('close', 'icon-sm')}</button>` : ''}
+        <button data-tags title="${escapeHtml(t('lib.edit_tags'))}">${icon('tag', 'icon-sm')}</button>
         <button class="star ${fav ? 'on' : ''}" data-star title="${escapeHtml(t(fav ? 'lib.unstar' : 'lib.star'))}">${icon('star', 'icon-sm')}</button>
         <button data-place title="${escapeHtml(t('lib.place'))}">${icon('layers', 'icon-sm')}</button>
         <button data-open title="${escapeHtml(t('lib.open'))}">${icon('open', 'icon-sm')}</button>
@@ -274,6 +394,9 @@ function wireGrid(grid) {
       return;
     }
     const path = card.dataset.path, mod = Number(card.dataset.mod);
+    const chip = e.target.closest('[data-tag-chip]');
+    if (chip) return go({ kind: 'tag', tag: chip.dataset.tagChip });
+    if (e.target.closest('[data-tags]')) return editTags(path);
     if (e.target.closest('[data-forget]')) return forget(path);
     if (e.target.closest('[data-star]')) return star(path);
     if (e.target.closest('[data-place]')) return place(path, mod);
@@ -284,7 +407,7 @@ function wireGrid(grid) {
   });
   grid.addEventListener('dblclick', (e) => {
     const card = e.target.closest('.card[data-path]');
-    if (card && !e.target.closest('.actions')) lib.open(card.dataset.path, Number(card.dataset.mod));
+    if (card && !e.target.closest('.actions, .tags')) lib.open(card.dataset.path, Number(card.dataset.mod));
   });
   grid.addEventListener('pointerdown', startDrag);
 }
@@ -311,6 +434,7 @@ async function clearRecent() {
 
 async function forget(path) {
   try {
+    if (lib.where.kind === 'tag') return await saveTags(path, tagsOf(path).filter((x) => !sameTag(x, lib.where.tag)));
     if (lib.where.kind === 'fav') app.settings.favorites = await call('lib.favorite', { path, on: false });
     else app.settings.recent = await call('lib.forgetRecent', { paths: [path] });
     load({ quiet: true });
@@ -334,7 +458,7 @@ async function place(path, mod, at = null) {
 // HTML drag and drop) so it behaves the same in every webview.
 function startDrag(e) {
   const card = e.target.closest('.card[data-path]');
-  if (!card || e.button !== 0 || e.target.closest('.actions')) return;
+  if (!card || e.button !== 0 || e.target.closest('.actions, .tags')) return;
   const path = card.dataset.path, mod = Number(card.dataset.mod);
   const x0 = e.clientX, y0 = e.clientY;
   const ghost = $('#dragGhost');

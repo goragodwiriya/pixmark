@@ -73,6 +73,9 @@ func NewApp(configDir, cacheDir string, gui bool) (*App, error) {
 	for _, p := range append(append([]string{}, s.Favorites...), s.Recent...) {
 		a.allow(p)
 	}
+	for p := range s.Tags {
+		a.allow(p)
+	}
 	for _, t := range store.Templates() {
 		for _, p := range t.ImagePaths() {
 			a.allow(p)
@@ -253,6 +256,27 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 			return nil, err
 		}
 		return a.store.Settings().Favorites, nil
+	case "lib.setTags":
+		path := p.str("path")
+		a.allow(path)
+		if err := a.store.SetTags(path, p.strings("tags")); err != nil {
+			return nil, err
+		}
+		return a.store.Settings().Tags, nil
+	case "lib.renameTag":
+		to := config.CleanTags([]string{p.str("to")})
+		if len(to) == 0 {
+			return nil, fail("err.bad_request")
+		}
+		if err := a.store.RenameTag(p.str("from"), to[0]); err != nil {
+			return nil, err
+		}
+		return a.store.Settings().Tags, nil
+	case "lib.deleteTag":
+		if err := a.store.DeleteTag(p.str("tag")); err != nil {
+			return nil, err
+		}
+		return a.store.Settings().Tags, nil
 	case "lib.clearRecent":
 		if err := a.store.ClearRecent(); err != nil {
 			return nil, fail("err.save", err.Error())

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -183,5 +184,42 @@ func TestMoveLegacyDirs(t *testing.T) {
 	}
 	if _, err := os.Stat(old); err != nil {
 		t.Fatal("old folder touched:", err)
+	}
+}
+
+func TestTags(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := CleanTags([]string{" #บัตร ", "บัตร", "Sign  ature", "sign ature", "", strings.Repeat("ก", 50)}); len(got) != 3 ||
+		got[0] != "บัตร" || got[1] != "Sign ature" || len([]rune(got[2])) != maxTagLen {
+		t.Fatalf("CleanTags = %q", got)
+	}
+	_ = s.SetTags("/a/1.jpg", []string{"card", "work"})
+	_ = s.SetTags("/a/2.jpg", []string{"Card"})
+	_ = s.RenameTag("CARD", "id card")
+	tags := s.Settings().Tags
+	if len(tags["/a/1.jpg"]) != 2 || tags["/a/1.jpg"][0] != "id card" || tags["/a/2.jpg"][0] != "id card" {
+		t.Fatalf("after rename %v", tags)
+	}
+	_ = s.RenameTag("work", "id card") // merges
+	if got := s.Settings().Tags["/a/1.jpg"]; len(got) != 1 {
+		t.Fatalf("after merge %v", got)
+	}
+	_ = s.DeleteTag("ID CARD")
+	if got := s.Settings().Tags; len(got) != 0 {
+		t.Fatalf("after delete %v", got)
+	}
+	_ = s.SetTags("/a/3.jpg", []string{"x"})
+	_ = s.SetTags("/a/3.jpg", nil)
+	if got := s.Settings().Tags; len(got) != 0 {
+		t.Fatalf("empty tags should forget the file: %v", got)
+	}
+	// Stored and read back.
+	_ = s.SetTags("/a/4.jpg", []string{"logo"})
+	s2, _ := Open(s.Dir)
+	if got := s2.Settings().Tags["/a/4.jpg"]; len(got) != 1 || got[0] != "logo" {
+		t.Fatalf("reloaded %v", got)
 	}
 }

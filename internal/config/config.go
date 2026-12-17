@@ -49,7 +49,10 @@ type Settings struct {
 	Roots     []Root   `json:"roots"`
 	Favorites []string `json:"favorites"`
 	Recent    []string `json:"recent"`
-	Export    Export   `json:"export"`
+	// Tags are the user's own labels on files, by path ("card", "signature").
+	// They live here, never in the pictures.
+	Tags   map[string][]string `json:"tags"`
+	Export Export              `json:"export"`
 }
 
 // Template is one saved stamp. Layers is kept as the page wrote it (the Go
@@ -183,6 +186,87 @@ func (s *Store) SetFavorite(path string, on bool) error {
 		st.Favorites = without(st.Favorites, path)
 		if on {
 			st.Favorites = append([]string{path}, st.Favorites...)
+		}
+	})
+}
+
+// Limits on tags: enough to label, not to write notes.
+const (
+	maxTagLen     = 40
+	maxTagsOnFile = 20
+)
+
+// CleanTags trims, folds runs of spaces, drops empties, cuts long tags and
+// keeps the first spelling of tags that differ only in case.
+func CleanTags(tags []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		tag = strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(tag), "#")), " ")
+		if r := []rune(tag); len(r) > maxTagLen {
+			tag = strings.TrimSpace(string(r[:maxTagLen]))
+		}
+		key := strings.ToLower(tag)
+		if tag == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, tag)
+		if len(out) == maxTagsOnFile {
+			break
+		}
+	}
+	return out
+}
+
+// SetTags replaces the tags of one file; no tags forgets the file.
+func (s *Store) SetTags(path string, tags []string) error {
+	path = filepath.Clean(path)
+	tags = CleanTags(tags)
+	return s.Update(func(st *Settings) {
+		for p := range st.Tags {
+			if samePath(p, path) {
+				delete(st.Tags, p)
+			}
+		}
+		if len(tags) > 0 {
+			st.Tags[path] = tags
+		}
+	})
+}
+
+// RenameTag renames a tag on every file (case-insensitive match). Renaming
+// onto a tag a file already has merges the two.
+func (s *Store) RenameTag(from, to string) error {
+	return s.editTags(from, func(tags []string, i int) []string {
+		tags[i] = to
+		return tags
+	})
+}
+
+// DeleteTag takes a tag off every file.
+func (s *Store) DeleteTag(tag string) error {
+	return s.editTags(tag, func(tags []string, i int) []string {
+		return append(tags[:i], tags[i+1:]...)
+	})
+}
+
+func (s *Store) editTags(tag string, edit func(tags []string, i int) []string) error {
+	tag = strings.ToLower(strings.TrimSpace(tag))
+	return s.Update(func(st *Settings) {
+		for p, tags := range st.Tags {
+			tags = append([]string{}, tags...)
+			for i := range tags {
+				if strings.ToLower(tags[i]) == tag {
+					tags = CleanTags(edit(tags, i))
+					break
+				}
+			}
+			if len(tags) == 0 {
+				delete(st.Tags, p)
+			} else {
+				st.Tags[p] = tags
+			}
 		}
 	})
 }
@@ -331,6 +415,9 @@ func normalise(s *Settings) {
 	if s.Recent == nil {
 		s.Recent = []string{}
 	}
+	if s.Tags == nil {
+		s.Tags = map[string][]string{}
+	}
 }
 
 func clone(s Settings) Settings {
@@ -338,6 +425,10 @@ func clone(s Settings) Settings {
 	out.Roots = append([]Root{}, s.Roots...)
 	out.Favorites = append([]string{}, s.Favorites...)
 	out.Recent = append([]string{}, s.Recent...)
+	out.Tags = make(map[string][]string, len(s.Tags))
+	for p, tags := range s.Tags {
+		out.Tags[p] = append([]string{}, tags...)
+	}
 	return out
 }
 
