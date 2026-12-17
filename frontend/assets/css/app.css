@@ -435,3 +435,10 @@ body.fullscreen .main { grid-template-columns: 0 1fr 360px; }
 .print-preview canvas { box-shadow: 0 1px 6px rgba(0,0,0,.25); border-radius: 2px; background: #fff; }
 .print-preview .hint { text-align: center; margin: 0; }
 @media (max-width: 720px) { .print-dlg { flex-direction: column; } .print-preview { width: 100%; } }
+
+/* The scan dialog. */
+.scan-dlg .row > label, .scan-form .row > label { width: 96px; flex: none; }
+.scan-form .panel { padding: 0; border: 0; }
+.scan-dlg [data-status] { min-height: 1.4em; margin: 2px 0 8px; }
+.modal-back.working .modal { cursor: progress; }
+.modal-back.working .modal footer .btn, .modal-back.working .scan-dlg button, .modal-back.working .scan-dlg select { opacity: .55; pointer-events: none; }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/goragodwiriya/pixmark/internal/encode"
 	"github.com/goragodwiriya/pixmark/internal/pdf"
+	"github.com/goragodwiriya/pixmark/internal/scan"
 )
 
 // mkdir makes a folder for slices or a batch run. With unique, an existing
@@ -204,4 +206,41 @@ func (a *App) servePlugin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
+}
+
+// ── scanners ───────────────────────────────────────────────────────────────
+
+func scanList() (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	devices, notes := scan.List(ctx)
+	return map[string]any{"devices": devices, "notes": notes}, nil
+}
+
+func scanProbe(addr string) (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	d, err := scan.Probe(ctx, addr)
+	if err != nil {
+		return nil, fail("err.scan_not_found")
+	}
+	return d, nil
+}
+
+func scanRun(p args) (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	res, err := scan.Scan(ctx, p.str("id"), scan.Options{DPI: p.int("dpi"), Gray: p.bool("gray"), Card: p.bool("card")})
+	if err != nil {
+		if errors.Is(err, scan.ErrNotFound) {
+			return nil, fail("err.scan_not_found")
+		}
+		return nil, fail("err.scan", err.Error())
+	}
+	if !strings.HasPrefix(res.Type, "image/") {
+		return nil, fail("err.scan", "not a picture")
+	}
+	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/bmp": ".bmp"}[res.Type]
+	name := "scan-" + time.Now().Format("2006-01-02-150405") + ext
+	return map[string]any{"data": base64.StdEncoding.EncodeToString(res.Data), "type": res.Type, "name": name}, nil
 }

@@ -43,6 +43,7 @@
 
 **เปิดรูป**
 - เปิดไฟล์ ลากไฟล์มาวาง เปิดจากลิงก์ (URL) หรือวางจากคลิปบอร์ด
+- สแกนเอกสาร (เมนูเปิดรูป › สแกนเอกสาร): หาเครื่องสแกนในเครือข่ายที่รองรับ AirScan/eSCL ให้เอง หรือพิมพ์ที่อยู่ IP ของเครื่อง ใช้ได้ทุกระบบโดยไม่ต้องลงไดรเวอร์ เครื่อง USB ใช้ SANE บน Linux (ติดตั้ง `sane-utils`) และ WIA บน Windows เลือกความละเอียด สีหรือขาวดำ และสแกนทั้งกระจกหรือเฉพาะขนาดบัตรที่มุมเริ่มต้นได้ สแกนเสร็จแล้วรูปเปิดในโปรแกรมทันที
 - วางรูปจากคลิปบอร์ด (<kbd>Ctrl</kbd>+<kbd>V</kbd>) ขณะเปิดรูปอยู่ โปรแกรมจะถามว่าจะวางเป็นรูปซ้อนหรือเปิดเป็นรูปใหม่ (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> = เปิดเป็นรูปใหม่ทันที)
 - **คัดลอกอัจฉริยะ** (<kbd>Ctrl</kbd>+<kbd>C</kbd>): ถ้ามีกรอบตัดอยู่จะคัดลอกเฉพาะส่วนนั้น ถ้าเลือกชิ้นงานอยู่จะคัดลอกชิ้นนั้น นอกนั้นคัดลอกรูปที่เสร็จแล้วทั้งรูป
 
@@ -218,7 +219,7 @@ make macos          # build/Pixmark.app (ต้องสร้างบน Mac)
 `make deb` สร้าง `build/pixmark_<เวอร์ชัน>_amd64.deb` (เวอร์ชันมาจากไฟล์ `VERSION`) ติดตั้งด้วย
 
 ```sh
-sudo apt install ./build/pixmark_0.2.8_amd64.deb
+sudo apt install ./build/pixmark_0.2.9_amd64.deb
 ```
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
@@ -255,8 +256,8 @@ pixmark --serve 127.0.0.1:8765
 
 ```sh
 make deb windows
-gh release create v0.2.8 build/pixmark_0.2.8_amd64.deb build/bin/pixmark.exe \
-  --title "Pixmark 0.2.8" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
+gh release create v0.2.9 build/pixmark_0.2.9_amd64.deb build/bin/pixmark.exe \
+  --title "Pixmark 0.2.9" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
 ```
 
 เมื่อเปลี่ยนเลขรุ่นใน `VERSION` ให้แก้เลขรุ่นใน `docs/index.html` (บรรทัดรุ่นใต้ปุ่มดาวน์โหลด และคำสั่ง `apt install`) ให้ตรงกัน

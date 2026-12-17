@@ -57,7 +57,7 @@ Architecture: $arch
 Maintainer: $maint
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $deps
-Recommends: gstreamer1.0-plugins-good
+Recommends: gstreamer1.0-plugins-good, sane-utils
 Section: graphics
 Priority: optional
 Description: sign, stamp and edit pictures from your own folders

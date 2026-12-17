@@ -347,6 +347,12 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		return map[string]any{"found": ok, "meta": meta}, nil
 	case "net.fetch":
 		return fetchImage(p.str("url"))
+	case "scan.list":
+		return scanList()
+	case "scan.probe":
+		return scanProbe(p.str("addr"))
+	case "scan.run":
+		return scanRun(p)
 	case "app.plugins":
 		return a.plugins(), nil
 	case "font.google":

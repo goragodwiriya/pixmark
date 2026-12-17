@@ -27,6 +27,7 @@ import './panels/object-panels.js';
 import { saveDialog, copyCanvas } from './dialogs/save.js';
 import { openBatch } from './dialogs/batch.js';
 import { printDialog, printNow } from './dialogs/print.js';
+import { scanDialog } from './dialogs/scan.js';
 
 // The order of the rail: imports above register panels in file order, so
 // the rail is sorted here into the order people use them.
@@ -254,6 +255,7 @@ function wireOpenMenu() {
         case 'file': await openDialog(); break;
         case 'url': await openUrl(); break;
         case 'clipboard': await pasteFromClipboard(); break;
+        case 'scan': await scanDialog(); break;
         case 'layer': await pickImages(); break;
         case 'batch': openBatch(); break;
       }
@@ -266,6 +268,7 @@ function wireTopbar() {
   $('#emptyOpen').onclick = openDialog;
   $('#emptyLink').onclick = linkFolder;
   $('#emptyUrl').onclick = openUrl;
+  $('#emptyScan').onclick = () => scanDialog().catch(toastError);
   $('#emptyPaste').onclick = () => pasteFromClipboard();
   $('#btnSave').onclick = saveDialog;
   $('#btnExport').onclick = () => showPanel('export', { user: true });
