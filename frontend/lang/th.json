@@ -704,8 +704,8 @@
   "err.ai_no_image": "ไม่ได้รูปกลับมาจากโมเดล",
   "err.ai_too_big": "รูปใหญ่เกินไปสำหรับส่ง",
   "top.print": "พิมพ์",
-  "top.print_hint": "พิมพ์ลงกระดาษ เช่น บัตรขนาดจริงบน A4 (Ctrl+P)",
-  "keys.print": "พิมพ์",
+  "top.print_hint": "พิมพ์ทันทีด้วยค่าล่าสุด — เริ่มต้นเป็นบัตรขนาดจริงบน A4 (Ctrl+P)",
+  "keys.print": "พิมพ์ (Ctrl+Shift+P ตั้งค่า)",
   "print.title": "พิมพ์",
   "print.paper": "กระดาษ",
   "print.photo4x6": "รูปถ่าย 4 × 6 นิ้ว",
@@ -728,5 +728,6 @@
   "print.pdf": "บันทึก PDF",
   "print.print": "พิมพ์",
   "print.info": "{w} × {h} มม. · {n} ชิ้น (ได้สูงสุด {max})",
-  "print.shrunk": "ใหญ่เกินกระดาษ ย่อให้พอดีแล้ว"
+  "print.shrunk": "ใหญ่เกินกระดาษ ย่อให้พอดีแล้ว",
+  "top.print_setup": "ตั้งค่าการพิมพ์และดูตัวอย่าง (Ctrl+Shift+P)"
 }

@@ -158,7 +158,20 @@ async function printSheet(L, url) {
   window.print();
 }
 
-/** The print dialog (the Print button and Ctrl+P). */
+/**
+ * The Print button and Ctrl+P: straight to the system print dialog with the
+ * settings used last (the first time: a card at real size on top of A4).
+ */
+export async function printNow() {
+  if (!doc.open) return;
+  const prefs = loadPrefs();
+  const base = await finishedCanvas('jpg', 100, '#ffffff');
+  const pic = prefs.turn ? turned(base) : base;
+  const blob = await canvasToBlob(pic, 'image/jpeg', 0.95);
+  await printSheet(layout(prefs, pic.width, pic.height), URL.createObjectURL(blob));
+}
+
+/** The print settings with a page preview (the arrow beside Print, Ctrl+Shift+P). */
 export async function printDialog() {
   if (!doc.open) return;
   const prefs = loadPrefs();

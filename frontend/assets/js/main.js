@@ -26,7 +26,7 @@ import './panels/develop-panels.js';
 import './panels/object-panels.js';
 import { saveDialog, copyCanvas } from './dialogs/save.js';
 import { openBatch } from './dialogs/batch.js';
-import { printDialog } from './dialogs/print.js';
+import { printDialog, printNow } from './dialogs/print.js';
 
 // The order of the rail: imports above register panels in file order, so
 // the rail is sorted here into the order people use them.
@@ -133,7 +133,7 @@ function wireKeyboard() {
 
     if (mod && key === 's') { e.preventDefault(); return saveDialog(); }
     if (mod && key === 'e') { e.preventDefault(); return showPanel('export', { user: true }); }
-    if (mod && key === 'p') { e.preventDefault(); return printDialog().catch(toastError); }
+    if (mod && key === 'p') { e.preventDefault(); return (e.shiftKey ? printDialog() : printNow()).catch(toastError); }
     if (mod && key === 'o') { e.preventDefault(); return openDialog(); }
     if (typing) return;
     if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
@@ -270,7 +270,8 @@ function wireTopbar() {
   $('#btnSave').onclick = saveDialog;
   $('#btnExport').onclick = () => showPanel('export', { user: true });
   $('#btnCopy').onclick = smartCopy;
-  $('#btnPrint').onclick = () => printDialog().catch(toastError);
+  $('#btnPrint').onclick = () => printNow().catch(toastError);
+  $('#btnPrintSetup').onclick = () => printDialog().catch(toastError);
   $('#btnUndo').onclick = undo;
   $('#btnRedo').onclick = redo;
   $('#btnZoomIn').onclick = () => view.zoomBy(1.25);
@@ -355,7 +356,7 @@ function wireStatus() {
     $('#empty').hidden = open;
     $('#toolStrip').hidden = !open;
     $('#viewAids').hidden = !open;
-    for (const id of ['#btnSave', '#btnCopy', '#btnExport', '#btnPrint']) $(id).disabled = !open;
+    for (const id of ['#btnSave', '#btnCopy', '#btnExport', '#btnPrint', '#btnPrintSetup']) $(id).disabled = !open;
     $('#btnUndo').disabled = !canUndo();
     $('#btnRedo').disabled = !canRedo();
     $('#stFile').textContent = open ? (doc.path || doc.name) + (isDirty() ? ' •' : '') : '';

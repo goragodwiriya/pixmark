@@ -704,8 +704,8 @@
   "err.ai_no_image": "The model sent no picture back",
   "err.ai_too_big": "The picture is too large to send",
   "top.print": "Print",
-  "top.print_hint": "Print on paper, e.g. a card at its real size on A4 (Ctrl+P)",
-  "keys.print": "Print",
+  "top.print_hint": "Print now with the last settings: a card at real size on A4 to start with (Ctrl+P)",
+  "keys.print": "Print (Ctrl+Shift+P settings)",
   "print.title": "Print",
   "print.paper": "Paper",
   "print.photo4x6": "Photo 4 × 6 in",
@@ -728,5 +728,6 @@
   "print.pdf": "Save PDF",
   "print.print": "Print",
   "print.info": "{w} × {h} mm · {n} copies (up to {max})",
-  "print.shrunk": "too big for the paper, shrunk to fit"
+  "print.shrunk": "too big for the paper, shrunk to fit",
+  "top.print_setup": "Print settings and preview (Ctrl+Shift+P)"
 }
