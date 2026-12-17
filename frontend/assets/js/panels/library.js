@@ -18,9 +18,10 @@ const lib = {
   open: null, // (path, mod) => opens a picture; set by main.js
 };
 
-export function initLibrary(root, { open }) {
+export function initLibrary(root, { open, hide }) {
   lib.root = root;
   lib.open = open;
+  lib.hide = hide;
   root.innerHTML = `
     <div class="lib-sources" id="libSources"></div>
     <div class="lib-browser">
@@ -75,7 +76,7 @@ function renderSources() {
   const item = (attrs, ic, name, extra = '', active = false) =>
     `<div class="src ${active ? 'active' : ''}" ${attrs}>${ic}<span class="name">${escapeHtml(name)}</span>${extra}</div>`;
   $('#libSources').innerHTML = `
-    <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span></div>
+    <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span><button class="icon-btn small" data-hide title="${escapeHtml(t('lib.hide'))}">${icon('back')}</button></div>
     ${item('data-src="fav"', icon('star', 'i-star'), t('lib.favorites'), `<span class="count">${s.favorites.length || ''}</span>`, w.kind === 'fav')}
     ${item('data-src="recent"', icon('clock'), t('lib.recent'), '', w.kind === 'recent')}
     ${s.roots.map((r) => item(`data-src="root" data-id="${r.id}" title="${escapeHtml(r.path)}"`, icon('folder'), r.name,
@@ -85,6 +86,7 @@ function renderSources() {
 }
 
 async function onSourceClick(e) {
+  if (e.target.closest('[data-hide]')) return lib.hide?.();
   if (e.target.closest('[data-link]')) return linkFolder();
   const menu = e.target.closest('[data-root-menu]');
   if (menu) return rootMenu(menu.dataset.rootMenu);

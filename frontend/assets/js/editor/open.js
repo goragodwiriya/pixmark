@@ -1,4 +1,4 @@
-// Getting pictures in: files, the web, the camera, the clipboard. The base
+// Getting pictures in: files, the web, the clipboard. The base
 // picture is never copied anywhere - a file is shown from where it is; a
 // pasted or downloaded picture stays in memory until it is saved.
 
@@ -142,47 +142,6 @@ export async function openUrl() {
       await openBlob(blob, res.name);
     }
   } catch (err) { toastError(err); }
-}
-
-// ── camera ─────────────────────────────────────────────────────────────────
-
-export async function openCamera() {
-  let stream = null;
-  let video;
-  const stop = () => stream?.getTracks().forEach((tr) => tr.stop());
-  const v = await modal({
-    title: t('open.camera'),
-    wide: true,
-    body: `<div class="camera-box"><video id="camVideo" autoplay playsinline muted></video><p class="hint" id="camMsg"></p></div>
-      ${doc.open ? `<label class="row toggle"><input type="checkbox" id="camLayer"><span>${escapeHtml(t('open.as_layer'))}</span></label>` : ''}`,
-    buttons: [
-      { label: t('common.cancel'), value: null },
-      { label: t('open.snap'), value: 'snap', primary: true },
-    ],
-    onOpen: async (root) => {
-      video = $('#camVideo', root);
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-        video.srcObject = stream;
-      } catch (err) {
-        $('#camMsg', root).textContent = `${t('open.camera_error')} (${err.message || err})`;
-      }
-      root._asLayer = () => $('#camLayer', root)?.checked;
-    },
-  });
-  try {
-    if (v !== 'snap' || !video?.videoWidth) return;
-    const c = document.createElement('canvas');
-    c.width = video.videoWidth;
-    c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    const asLayer = document.querySelector('#camLayer')?.checked;
-    const name = `camera-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    if (asLayer && doc.open) await placeImage(c.toDataURL('image/png'), { name });
-    else await openCanvas(c, name);
-  } finally {
-    stop();
-  }
 }
 
 // ── clipboard ──────────────────────────────────────────────────────────────

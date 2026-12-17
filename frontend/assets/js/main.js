@@ -14,7 +14,7 @@ import { tool, setTool, toolEvents, settings, setSetting } from './editor/tools.
 import { initTextEditor, isEditing, commitEdit, startEdit } from './editor/text-edit.js';
 import { addText, addDate, placeImage, rotateBase, applyCrop, smartCopyCanvas } from './editor/actions.js';
 import {
-  openPath, openBlob, openDialog, pickImages, openUrl, openCamera, pastePicture, pasteFromClipboard, confirmDiscard,
+  openPath, openBlob, openDialog, pickImages, openUrl, pastePicture, pasteFromClipboard, confirmDiscard,
 } from './editor/open.js';
 import { previewEvents } from './editor/preview.js';
 import { loadPlugins } from './editor/plugins.js';
@@ -251,7 +251,6 @@ function wireOpenMenu() {
       switch (b.dataset.open) {
         case 'file': await openDialog(); break;
         case 'url': await openUrl(); break;
-        case 'camera': await openCamera(); break;
         case 'clipboard': await pasteFromClipboard(); break;
         case 'layer': await pickImages(); break;
         case 'batch': openBatch(); break;
@@ -265,7 +264,6 @@ function wireTopbar() {
   $('#emptyOpen').onclick = openDialog;
   $('#emptyLink').onclick = linkFolder;
   $('#emptyUrl').onclick = openUrl;
-  $('#emptyCamera').onclick = openCamera;
   $('#emptyPaste').onclick = () => pasteFromClipboard();
   $('#btnSave').onclick = saveDialog;
   $('#btnExport').onclick = () => showPanel('export', { user: true });
@@ -276,11 +274,8 @@ function wireTopbar() {
   $('#btnZoomOut').onclick = () => view.zoomBy(0.8);
   $('#btnZoomReset').onclick = () => view.zoomTo(1);
   $('#btnFit').onclick = () => view.fit();
-  $('#btnLibrary').onclick = () => {
-    $('.main').classList.toggle('no-library');
-    localStorage.setItem('img-editor.library', $('.main').classList.contains('no-library') ? 'hidden' : 'shown');
-  };
-  if (localStorage.getItem('img-editor.library') === 'hidden') $('.main').classList.add('no-library');
+  $('#btnLibrary').onclick = () => showLibrary($('.main').classList.contains('no-library'));
+  showLibrary(localStorage.getItem('img-editor.library') !== 'hidden');
   wireOpenMenu();
 
   const themeIcon = () => {
@@ -405,7 +400,7 @@ async function boot() {
   loadUsedGoogleFonts();
   view.init($('#stage'), $('#view'), $('#navigator'));
   initTextEditor($('#textEditor'));
-  initLibrary($('#library'), { open: openPath });
+  initLibrary($('#library'), { open: openPath, hide: () => showLibrary(false) });
   initRail($('#rail'), $('#panelHost'), RAIL_ORDER);
   wireTopbar();
   wireViewAids();
@@ -430,3 +425,10 @@ boot();
 // For checks from the developer console and tests.
 window.editor = { doc, view, openPath, placeImage, addText, events, select, setTool, tool, showPanel, currentPanel, settings };
 export { escapeHtml, modal };
+
+/** Show or hide the library column (only the library: the stage and the side panels stay). */
+function showLibrary(shown) {
+  $('.main').classList.toggle('no-library', !shown);
+  $('#btnLibrary').classList.toggle('active', shown);
+  localStorage.setItem('img-editor.library', shown ? 'shown' : 'hidden');
+}

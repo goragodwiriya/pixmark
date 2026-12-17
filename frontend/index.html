@@ -49,7 +49,6 @@
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M8 7 3 17h5zM16 7l5 10h-5z"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 21c3-1 4.5-4 6-4s1 3 3 3 3-5 5-5 2 2 4 2"/><path d="m14 3 4 4-8 8H6v-4z"/></symbol>
   <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9 3h6l-1 7h4a2 2 0 0 1 2 2v3H4v-3a2 2 0 0 1 2-2h4z"/><path d="M5 19h14"/></symbol>
-  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
   <symbol id="i-reveal" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
@@ -80,7 +79,6 @@
   <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="M12 4h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7z" fill="currentColor" opacity=".25"/></symbol>
   <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
@@ -108,8 +106,10 @@
 
 <div id="app">
   <header class="topbar">
-    <button class="icon-btn" id="btnLibrary" data-i18n-title="top.library"><svg class="icon"><use href="#i-sidebar"/></svg></button>
     <div class="brand"><img class="brand-logo" src="assets/icons/app-icon.svg" alt="" width="22" height="22"> Pixmark</div>
+    <div class="tb-group">
+      <button class="btn lib-toggle" id="btnLibrary" data-i18n-title="top.library"><svg class="icon"><use href="#i-folder"/></svg><span data-i18n="lib.title"></span></button>
+    </div>
     <div class="tb-group">
       <div class="split">
         <button class="btn" id="btnOpen" data-i18n-title="top.open_hint"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
@@ -117,7 +117,6 @@
         <div class="menu" id="openMenu" hidden>
           <button data-open="file"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="open.file"></span><kbd>Ctrl+O</kbd></button>
           <button data-open="url"><svg class="icon"><use href="#i-link"/></svg><span data-i18n="open.url"></span></button>
-          <button data-open="camera"><svg class="icon"><use href="#i-camera"/></svg><span data-i18n="open.camera"></span></button>
           <button data-open="clipboard"><svg class="icon"><use href="#i-clipboard"/></svg><span data-i18n="open.clipboard"></span><kbd>Ctrl+V</kbd></button>
           <hr>
           <button data-open="layer"><svg class="icon"><use href="#i-image"/></svg><span data-i18n="tool.image"></span></button>
@@ -191,7 +190,6 @@
         <div class="empty-actions small">
           <button class="btn small" id="emptyPaste"><svg class="icon icon-sm"><use href="#i-clipboard"/></svg><span data-i18n="open.clipboard"></span></button>
           <button class="btn small" id="emptyUrl"><svg class="icon icon-sm"><use href="#i-link"/></svg><span data-i18n="open.url"></span></button>
-          <button class="btn small" id="emptyCamera"><svg class="icon icon-sm"><use href="#i-camera"/></svg><span data-i18n="open.camera"></span></button>
         </div>
       </div>
       <div class="drop-hint" id="dropHint" hidden><span data-i18n="empty.drop"></span></div>
