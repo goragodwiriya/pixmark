@@ -219,7 +219,7 @@ make macos          # build/Pixmark.app (ต้องสร้างบน Mac)
 `make deb` สร้าง `build/pixmark_<เวอร์ชัน>_amd64.deb` (เวอร์ชันมาจากไฟล์ `VERSION`) ติดตั้งด้วย
 
 ```sh
-sudo apt install ./build/pixmark_0.2.9_amd64.deb
+sudo apt install ./build/pixmark_0.2.10_amd64.deb
 ```
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
@@ -256,8 +256,8 @@ pixmark --serve 127.0.0.1:8765
 
 ```sh
 make deb windows
-gh release create v0.2.9 build/pixmark_0.2.9_amd64.deb build/bin/pixmark.exe \
-  --title "Pixmark 0.2.9" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
+gh release create v0.2.10 build/pixmark_0.2.10_amd64.deb build/bin/pixmark.exe \
+  --title "Pixmark 0.2.10" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
 ```
 
 เมื่อเปลี่ยนเลขรุ่นใน `VERSION` ให้แก้เลขรุ่นใน `docs/index.html` (บรรทัดรุ่นใต้ปุ่มดาวน์โหลด และคำสั่ง `apt install`) ให้ตรงกัน

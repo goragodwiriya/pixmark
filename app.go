@@ -326,6 +326,8 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 			return nil, fail("err.clipboard", err.Error())
 		}
 		return true, nil
+	case "clip.read":
+		return a.readClipboard()
 
 	case "file.mkdir":
 		return a.mkdir(p.str("path"), p.bool("unique"))
@@ -569,6 +571,27 @@ var extensions = map[string]string{"jpg": ".jpg", "png": ".png", "pdf": ".pdf", 
 // save writes a finished picture. With ask (or no path) a save dialog opens
 // in the folder of the suggested path; otherwise the file goes exactly there,
 // with " (2)", " (3)"... added when unique is set and the name is taken.
+// readClipboard returns the picture on the clipboard (base64 PNG) or, when
+// image files were copied in a file manager, their paths - which the user
+// handed over, so the page may read them.
+func (a *App) readClipboard() (any, error) {
+	c, err := clip.Read(a.gui)
+	if err != nil {
+		return nil, fail("err.clipboard_read", err.Error())
+	}
+	if len(c.PNG) > 0 {
+		return map[string]any{"png": base64.StdEncoding.EncodeToString(c.PNG)}, nil
+	}
+	paths := []string{}
+	for _, path := range c.Paths {
+		if e, err := library.Stat(path); err == nil && !e.Dir && library.IsImage(path) {
+			a.allow(path)
+			paths = append(paths, path)
+		}
+	}
+	return map[string]any{"paths": paths}, nil
+}
+
 func (a *App) save(p args) (any, error) {
 	format := p.str("format")
 	ext, ok := extensions[format]

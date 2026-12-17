@@ -73,6 +73,7 @@ let pasteNew = false;
 
 function wirePaste() {
   document.addEventListener('paste', async (e) => {
+    if (isDesktop()) return; // Ctrl+V asks Go instead (see wireKeyboard)
     const target = e.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
     if ($('#modalRoot').children.length) return;
@@ -140,6 +141,7 @@ function wireKeyboard() {
     if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
     if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) { e.preventDefault(); return redo(); }
     if (mod && key === 'c') { e.preventDefault(); return smartCopy(); }
+    if (mod && key === 'v' && isDesktop()) { e.preventDefault(); return pasteFromClipboard({ forceNew: e.shiftKey }); }
     if (mod && key === 'v' && e.shiftKey) { pasteNew = true; setTimeout(() => { pasteNew = false; }, 800); return; }
     if (!doc.open) return;
 

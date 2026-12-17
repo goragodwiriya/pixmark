@@ -194,6 +194,7 @@
   "err.missing": "File not found",
   "err.save": "Could not save",
   "err.clipboard": "Could not copy to the clipboard",
+  "err.clipboard_read": "Could not read the clipboard",
   "err.template": "Could not save the stamp",
   "common.close": "Close",
   "common.reset": "Reset",

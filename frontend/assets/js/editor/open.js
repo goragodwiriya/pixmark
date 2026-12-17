@@ -2,7 +2,7 @@
 // picture is never copied anywhere - a file is shown from where it is; a
 // pasted or downloaded picture stays in memory until it is saved.
 
-import { app, call } from '../api.js';
+import { app, call, isDesktop } from '../api.js';
 import { t } from '../i18n.js';
 import { $, modal, toast, toastError, confirmDialog } from '../ui.js';
 import { basename, blobToDataURL, escapeHtml } from '../util.js';
@@ -146,10 +146,10 @@ export async function openUrl() {
 
 // ── clipboard ──────────────────────────────────────────────────────────────
 
-/** A pasted picture: on an open picture, ask whether it goes on top or opens on its own. */
-export async function pastePicture(blob, { forceNew = false } = {}) {
-  if (!doc.open || forceNew) return openBlob(blob, t('open.pasted_name'));
-  const choice = await modal({
+/** On an open picture, ask whether the pasted one goes on top or opens on its own. */
+async function pasteChoice(forceNew) {
+  if (!doc.open || forceNew) return 'new';
+  return modal({
     title: t('paste.title'),
     body: `<p>${escapeHtml(t('paste.body'))}</p>`,
     buttons: [
@@ -157,12 +157,36 @@ export async function pastePicture(blob, { forceNew = false } = {}) {
       { label: t('paste.layer'), value: 'layer', primary: true },
     ],
   });
+}
+
+/** A pasted picture (the bytes). */
+export async function pastePicture(blob, { forceNew = false } = {}) {
+  const choice = await pasteChoice(forceNew);
   if (choice === 'layer') return placeImage(await blobToDataURL(blob), { name: t('layer.pasted') }).catch(toastError);
   if (choice === 'new') return openBlob(blob, t('open.pasted_name'));
 }
 
-/** The "paste" button: read the clipboard (desktop: through Go). */
+/** A picture file copied in a file manager: it keeps its path. */
+async function pasteFile(path, { forceNew = false } = {}) {
+  const choice = await pasteChoice(forceNew);
+  if (choice === 'layer') return placeImage(path).catch(toastError);
+  if (choice === 'new') return openPath(path);
+}
+
+/**
+ * The "paste" button and, in the window, Ctrl+V. The window's webview does
+ * not hand pictures to the page, so there Go reads the clipboard.
+ */
 export async function pasteFromClipboard(opts = {}) {
+  if (isDesktop()) {
+    try {
+      const res = await call('clip.read');
+      if (res?.png) return pastePicture(base64ToBlob(res.png, 'image/png'), opts);
+      if (res?.paths?.length) return pasteFile(res.paths[0], opts);
+      toast(t('paste.none'), { type: 'error' });
+    } catch (err) { toastError(err); }
+    return;
+  }
   try {
     if (navigator.clipboard?.read) {
       const items = await navigator.clipboard.read();

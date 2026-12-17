@@ -194,6 +194,7 @@
   "err.missing": "ไม่พบไฟล์",
   "err.save": "บันทึกไม่สำเร็จ",
   "err.clipboard": "คัดลอกไปคลิปบอร์ดไม่ได้",
+  "err.clipboard_read": "อ่านคลิปบอร์ดไม่ได้",
   "err.template": "บันทึกตรายางไม่ได้",
   "common.close": "ปิด",
   "common.reset": "คืนค่าเดิม",
