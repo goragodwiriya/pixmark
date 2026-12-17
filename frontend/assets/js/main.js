@@ -220,13 +220,23 @@ function setCompare(on) {
   $('#btnCompare').classList.toggle('active', on);
 }
 
+// In the app, "full screen" maximises the window instead of the window
+// manager's full-screen mode: WebKitGTK paints full screen as a blank white
+// page and stops answering. Leaving restores the window only when it was not
+// maximised before.
 let fullscreen = false;
+let wasMaximised = false;
 async function toggleFullscreen() {
   fullscreen = !fullscreen;
   document.body.classList.toggle('fullscreen', fullscreen);
   const rt = window.runtime;
   try {
-    if (rt?.WindowFullscreen) { fullscreen ? rt.WindowFullscreen() : rt.WindowUnfullscreen(); }
+    if (rt?.WindowMaximise) {
+      if (fullscreen) {
+        wasMaximised = !!(await rt.WindowIsMaximised?.());
+        if (!wasMaximised) rt.WindowMaximise();
+      } else if (!wasMaximised) rt.WindowUnmaximise();
+    }
     else if (fullscreen) await document.documentElement.requestFullscreen?.();
     else if (document.fullscreenElement) await document.exitFullscreen();
   } catch { /* not allowed */ }
