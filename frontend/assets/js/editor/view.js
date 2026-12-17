@@ -200,7 +200,13 @@ function init(stage, canvas, navEl) {
     if (v.nav) { v.nav.el.hidden = !v.aids.nav || !doc.open; v.nav.thumbKey = ''; }
     requestAnimationFrame(fit);
   });
-  events.on('restore', ({ baseChanged } = {}) => { if (baseChanged) { v.crop = null; fit(); } });
+  events.on('restore', ({ baseChanged } = {}) => {
+    if (!baseChanged) return;
+    const cropping = !!v.crop;
+    v.crop = null;
+    fit();
+    if (cropping) startCrop(); // a new frame on the turned picture, so the crop mode goes on
+  });
   imageEvents.on('loaded', requestRender);
   previewEvents.on('ready', requestRender);
   fontEvents.on('ready', () => { clearMetrics(); requestRender(); positionEditor(); });

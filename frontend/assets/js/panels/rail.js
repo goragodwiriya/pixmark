@@ -70,10 +70,12 @@ export function initRail(railEl, hostEl, order = []) {
   showPanel(localStorage.getItem(KEY) || 'layers');
 }
 
-export function showPanel(id, { user = false } = {}) {
+/** opts: { user } (asked for, so remembered) and anything for the panel's onShow. */
+export function showPanel(id, opts = {}) {
+  const { user = false } = opts;
   const p = panels.find((x) => x.id === id) || panels[0];
   if (current === p) {
-    if (user) p.onShow?.({ again: true });
+    if (user) p.onShow?.({ ...opts, again: true });
     return;
   }
   const prev = current;
@@ -89,7 +91,7 @@ export function showPanel(id, { user = false } = {}) {
   p.el.hidden = false;
   rail.querySelectorAll('[data-panel]').forEach((b) => b.classList.toggle('active', b.dataset.panel === p.id));
   if (user) localStorage.setItem(KEY, p.id);
-  p.onShow?.({ user, from: prev });
+  p.onShow?.({ ...opts, user, from: prev });
   p.sync();
   host.scrollTop = 0;
 }

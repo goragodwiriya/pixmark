@@ -757,5 +757,10 @@
   "scan.note_sane": "(On Linux, install sane-utils to use USB scanners.)",
   "scan.note_wia": "(Could not reach the Windows WIA service.)",
   "err.scan": "Scanning failed",
-  "err.scan_not_found": "No scanner at this address (it must support AirScan/eSCL)"
+  "err.scan_not_found": "No scanner at this address (it must support AirScan/eSCL)",
+  "top.close": "Close",
+  "top.close_hint": "Close this picture and go back to the start (Ctrl+W)",
+  "crop.angle": "Turn by",
+  "crop.rotate_free": "Turn",
+  "crop.angle_hint": "Type an angle and press Turn (positive = clockwise) · the whole picture is kept; the canvas grows and the new corners are transparent"
 }

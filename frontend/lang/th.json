@@ -757,5 +757,10 @@
   "scan.note_sane": "(บน Linux ติดตั้ง sane-utils เพื่อใช้เครื่องสแกนแบบ USB)",
   "scan.note_wia": "(ติดต่อบริการ WIA ของ Windows ไม่ได้)",
   "err.scan": "สแกนไม่สำเร็จ",
-  "err.scan_not_found": "ไม่พบเครื่องสแกนที่ที่อยู่นี้ (ต้องรองรับ AirScan/eSCL)"
+  "err.scan_not_found": "ไม่พบเครื่องสแกนที่ที่อยู่นี้ (ต้องรองรับ AirScan/eSCL)",
+  "top.close": "ปิดรูป",
+  "top.close_hint": "ปิดรูปนี้ กลับหน้าแรก (Ctrl+W)",
+  "crop.angle": "หมุนตามองศา",
+  "crop.rotate_free": "หมุน",
+  "crop.angle_hint": "พิมพ์องศาแล้วกดหมุน (ค่าบวก = ตามเข็ม) · ภาพอยู่ครบ พื้นที่ขยายให้ มุมที่เพิ่มเป็นโปร่งใส"
 }

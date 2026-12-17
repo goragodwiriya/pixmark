@@ -306,6 +306,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
 /* ── stage extras ───────────────────────────────────────────────────────── */
+.stage-close { position: absolute; top: 12px; right: 12px; z-index: 6; box-shadow: var(--shadow); }
 .view-aids { position: absolute; right: 12px; bottom: 12px; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 11px; box-shadow: var(--shadow); }
 .view-aids .busy { width: 8px; height: 8px; margin: 0 6px 0 4px; border-radius: 50%; background: var(--faint); opacity: .35; }

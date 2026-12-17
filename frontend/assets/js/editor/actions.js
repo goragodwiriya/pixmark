@@ -53,8 +53,8 @@ export function addText(at) {
 }
 
 export function addDate(style = 'long') {
-  if (!doc.open) return;
-  addLayer(newTextLayer(thaiDate(style)), { label: 'add date' });
+  if (!doc.open) return null;
+  return addLayer(newTextLayer(thaiDate(style)), { label: 'add date' });
 }
 
 /**
@@ -121,16 +121,32 @@ function scaleLayers(kx, ky) {
 
 /** Turn the base picture a quarter turn; dir 1 = clockwise. */
 export async function rotateBase(dir) {
-  if (!doc.open) return;
+  return rotateBy(dir * 90);
+}
+
+/**
+ * Turn the picture by any angle (degrees, clockwise). The canvas grows to
+ * hold the whole picture; the corners it gains are left transparent.
+ */
+export async function rotateBy(deg) {
+  deg = ((Number(deg) % 360) + 540) % 360 - 180; // -180..180
+  if (!doc.open || !Number.isFinite(deg) || Math.abs(deg) < 0.01) return;
   await bakeGeometryAsync();
   const W = doc.width, H = doc.height;
-  const c = makeCanvas(H, W);
+  const r = (deg * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
+  const W2 = Math.max(1, Math.round(W * Math.abs(cos) + H * Math.abs(sin)));
+  const H2 = Math.max(1, Math.round(W * Math.abs(sin) + H * Math.abs(cos)));
+  const c = makeCanvas(W2, H2);
   const ctx = c.getContext('2d');
-  ctx.translate(H / 2, W / 2);
-  ctx.rotate((dir * Math.PI) / 2);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(W2 / 2, H2 / 2);
+  ctx.rotate(r);
   ctx.drawImage(doc.base, -W / 2, -H / 2, W, H);
-  const map = dir > 0 ? (x, y) => ({ x: H - y, y: x }) : (x, y) => ({ x: y, y: W - x });
-  setBase(c, H, W, mapLayers(map, dir * 90), 'rotate');
+  const map = (x, y) => {
+    const dx = x - W / 2, dy = y - H / 2;
+    return { x: W2 / 2 + dx * cos - dy * sin, y: H2 / 2 + dx * sin + dy * cos };
+  };
+  setBase(c, W2, H2, mapLayers(map, deg), 'rotate');
 }
 
 /** Mirror the picture (kept as a setting, so it can be undone any time). */

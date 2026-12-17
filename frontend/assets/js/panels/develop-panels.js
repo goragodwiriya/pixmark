@@ -9,7 +9,7 @@ import { doc, events, setDev, commit } from '../editor/doc.js';
 import { registerPanel, formPanel, devSource, view, showPanel } from './rail.js';
 import { setTool, tool } from '../editor/tools.js';
 import { viewEvents } from '../editor/view.js';
-import { applyCrop, rotateBase, flip, resizeBase, straighten, smartCopyCanvas } from '../editor/actions.js';
+import { applyCrop, rotateBase, rotateBy, flip, resizeBase, straighten, smartCopyCanvas } from '../editor/actions.js';
 import { autoAdjust, scaled } from '../editor/develop.js';
 import {
   FILTERS, DEFAULT_ADJUST, DEFAULT_ENHANCE, DEFAULT_EFFECTS, DEFAULT_TRANSFORM, DEFAULT_BACKGROUND, developImage, defaultDev,
@@ -23,10 +23,13 @@ const RATIO_OPTIONS = [
   ['16:9', '16:9'], ['9:16', '9:16'], ['2:3', '2:3'], ['3:2', '3:2'],
 ];
 
+let freeAngle = 0; // the angle typed for "turn by"
+
 const cropSource = {
   get(key) {
     const c = view.crop;
     switch (key) {
+      case 'angle': return freeAngle;
       case 'ratio': return c?.name || 'free';
       case 'cw': return c ? Math.round(c.w) : '';
       case 'ch': return c ? Math.round(c.h) : '';
@@ -41,61 +44,79 @@ const cropSource = {
       case 'ratio': if (!view.crop) view.startCrop(); view.setCropRatio(value); break;
       case 'cw': if (!view.crop) view.startCrop(); view.setCropRect({ w: value }); break;
       case 'ch': if (!view.crop) view.startCrop(); view.setCropRect({ h: value }); break;
+      case 'angle': freeAngle = value; break;
       case 'straighten': straighten(value, { final }); break;
       case 'fill': setDev((d) => { d.transform.fill = value; }); commit('straighten'); break;
     }
   },
 };
 
+const cropForm = formPanel(() => [
+  {
+    title: 'panel.crop', icon: 'crop', fields: [
+      { type: 'seg', key: 'ratio', options: RATIO_OPTIONS, wide: true },
+      { type: 'number', key: 'cw', label: 'crop.size', min: 1, unit: '×', after: '<input class="num" type="number" min="1" data-key="ch">' },
+      { type: 'buttons', items: [
+        { act: 'apply', text: 'crop.apply', icon: 'check', primary: true },
+        { act: 'cancel', text: 'common.cancel' },
+        { act: 'copy-sel', icon: 'copy', title: 'crop.copy' },
+      ] },
+      { type: 'hint', text: 'crop.hint' },
+    ],
+  },
+  {
+    title: 'crop.turn', icon: 'rotate-right', fields: [
+      { type: 'buttons', items: [
+        { act: 'rot-left', icon: 'rotate-left', title: 'tool.rotate_left' },
+        { act: 'rot-right', icon: 'rotate-right', title: 'tool.rotate_right' },
+        { act: 'flip-h', icon: 'flip', title: 'crop.flip_h' },
+        { act: 'flip-v', icon: 'flip-v', title: 'crop.flip_v' },
+      ] },
+      { type: 'number', key: 'angle', label: 'crop.angle', min: -360, max: 360, step: 0.1, unit: '°',
+        after: `<button class="btn small" data-act="rot-free">${icon('rotate-right', 'icon-sm')}<span>${escapeHtml(t('crop.rotate_free'))}</span></button>` },
+      { type: 'hint', text: 'crop.angle_hint' },
+      { type: 'slider', key: 'straighten', label: 'crop.straighten', min: -45, max: 45, step: 0.1, unit: '°', def: 0 },
+      { type: 'toggle', key: 'fill', label: 'crop.fill' },
+      { type: 'buttons', items: [{ act: 'reset-turn', text: 'crop.reset_turn', icon: 'refresh' }] },
+    ],
+  },
+  {
+    fields: [
+      { type: 'buttons', items: [{ act: 'go-resize', text: 'crop.go_resize', icon: 'resize' }] },
+    ],
+  },
+], cropSource, async (act, el, arg) => {
+  try {
+    switch (act) {
+      case 'apply': await applyCrop(); setTool('select'); break;
+      case 'cancel': view.cancelCrop(); break;
+      case 'copy-sel': await copyCanvas(await smartCopyCanvas()); break;
+      case 'rot-left': await rotateBase(-1); break;
+      case 'rot-right': await rotateBase(1); break;
+      case 'rot-free': await rotateBy(freeAngle); break;
+      case 'flip-h': flip('h'); break;
+      case 'flip-v': flip('v'); break;
+      case 'reset-turn': setDev((d) => { d.transform = { ...DEFAULT_TRANSFORM }; }); commit('straighten'); break;
+      case 'go-resize': showPanel('resize', { user: true }); break;
+    }
+  } catch (err) { toastError(err); }
+});
+
 registerPanel({
   id: 'crop', icon: 'crop', title: 'panel.crop', short: 'panel.crop_short', group: 'picture', forTool: ['crop'],
-  build: formPanel([
-    {
-      title: 'panel.crop', icon: 'crop', fields: [
-        { type: 'seg', key: 'ratio', options: RATIO_OPTIONS, wide: true },
-        { type: 'number', key: 'cw', label: 'crop.size', min: 1, unit: '×', after: '<input class="num" type="number" min="1" data-key="ch">' },
-        { type: 'buttons', items: [
-          { act: 'apply', text: 'crop.apply', icon: 'check', primary: true },
-          { act: 'cancel', text: 'common.cancel' },
-          { act: 'copy-sel', icon: 'copy', title: 'crop.copy' },
-        ] },
-        { type: 'hint', text: 'crop.hint' },
-      ],
-    },
-    {
-      title: 'crop.turn', icon: 'rotate-right', fields: [
-        { type: 'buttons', items: [
-          { act: 'rot-left', icon: 'rotate-left', title: 'tool.rotate_left' },
-          { act: 'rot-right', icon: 'rotate-right', title: 'tool.rotate_right' },
-          { act: 'flip-h', icon: 'flip', title: 'crop.flip_h' },
-          { act: 'flip-v', icon: 'flip-v', title: 'crop.flip_v' },
-        ] },
-        { type: 'slider', key: 'straighten', label: 'crop.straighten', min: -45, max: 45, step: 0.1, unit: '°', def: 0 },
-        { type: 'toggle', key: 'fill', label: 'crop.fill' },
-        { type: 'buttons', items: [{ act: 'reset-turn', text: 'crop.reset_turn', icon: 'refresh' }] },
-      ],
-    },
-    {
-      fields: [
-        { type: 'buttons', items: [{ act: 'go-resize', text: 'crop.go_resize', icon: 'resize' }] },
-      ],
-    },
-  ], cropSource, async (act, el, arg) => {
-    try {
-      switch (act) {
-        case 'apply': await applyCrop(); setTool('select'); break;
-        case 'cancel': view.cancelCrop(); break;
-        case 'copy-sel': await copyCanvas(await smartCopyCanvas()); break;
-        case 'rot-left': await rotateBase(-1); break;
-        case 'rot-right': await rotateBase(1); break;
-        case 'flip-h': flip('h'); break;
-        case 'flip-v': flip('v'); break;
-        case 'reset-turn': setDev((d) => { d.transform = { ...DEFAULT_TRANSFORM }; }); commit('straighten'); break;
-        case 'go-resize': showPanel('resize', { user: true }); break;
-      }
-    } catch (err) { toastError(err); }
-  }),
-  onShow() { if (doc.open && !view.crop) view.startCrop(); },
+  build: (el) => {
+    const sync = cropForm(el);
+    // Enter in the angle box turns the picture, like its button.
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.target.dataset.key !== 'angle') return;
+      e.preventDefault();
+      freeAngle = Number(e.target.value) || 0;
+      el.querySelector('[data-act="rot-free"]').click();
+    });
+    return sync;
+  },
+  // The rotate buttons of the tool strip show this panel without a crop frame.
+  onShow(o = {}) { if (doc.open && !view.crop && o.crop !== false) view.startCrop(); },
   onHide() { if (view.crop) view.cancelCrop(); },
 });
 

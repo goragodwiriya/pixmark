@@ -7,7 +7,7 @@ import { blobToDataURL, escapeHtml } from './util.js';
 import { loadFonts, loadUsedGoogleFonts, setFontGroupLabels } from './fonts.js';
 import {
   doc, events, isDirty, undo, redo, canUndo, canRedo, selected, removeLayer, duplicateLayer, moveLayer, select, commit,
-  translateLayer,
+  translateLayer, closeDoc,
 } from './editor/doc.js';
 import { view, viewEvents } from './editor/view.js';
 import { tool, setTool, toolEvents, settings, setSetting } from './editor/tools.js';
@@ -118,7 +118,21 @@ const nudge = (() => {
   };
 })();
 
+// The side panel each tool-strip button brings up.
+const TOOL_PANELS = {
+  select: 'layers', text: 'text', shape: 'shapes', line: 'lines', note: 'annotate', draw: 'draw', erase: 'draw', picker: 'draw',
+  image: 'image', date: 'text', crop: 'crop', 'rotate-left': 'crop', 'rotate-right': 'crop',
+};
+
 const TOOL_KEYS = { v: 'select', t: 'text', u: 'shape', a: 'line', l: 'line', n: 'note', b: 'draw', e: 'erase', i: 'picker', c: 'crop' };
+
+/** Put the picture away (asking first if it has unsaved changes): back to the start screen. */
+async function closePicture() {
+  if (!doc.open || !(await confirmDiscard())) return;
+  if (view.cropping) view.cancelCrop();
+  setTool('select');
+  closeDoc();
+}
 
 async function smartCopy() {
   if (!doc.open) return;
@@ -137,6 +151,7 @@ function wireKeyboard() {
     if (mod && key === 'e') { e.preventDefault(); return showPanel('export', { user: true }); }
     if (mod && key === 'p') { e.preventDefault(); return (e.shiftKey ? printDialog() : printNow()).catch(toastError); }
     if (mod && key === 'o') { e.preventDefault(); return openDialog(); }
+    if (mod && key === 'w') { e.preventDefault(); return closePicture(); }
     if (typing) return;
     if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
     if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) { e.preventDefault(); return redo(); }
@@ -273,6 +288,7 @@ function wireTopbar() {
   $('#emptyScan').onclick = () => scanDialog().catch(toastError);
   $('#emptyPaste').onclick = () => pasteFromClipboard();
   $('#btnSave').onclick = saveDialog;
+  $('#btnClose').onclick = closePicture;
   $('#btnExport').onclick = () => showPanel('export', { user: true });
   $('#btnCopy').onclick = smartCopy;
   $('#btnPrint').onclick = () => printNow().catch(toastError);
@@ -314,13 +330,17 @@ function wireTopbar() {
     const b = e.target.closest('[data-tool]');
     if (!b) return;
     const name = b.dataset.tool;
-    ({
+    const run = {
       image: () => pickImages().catch(toastError),
-      date: () => addDate(),
-      'rotate-left': () => rotateBase(-1),
-      'rotate-right': () => rotateBase(1),
+      date: () => { setTool('select'); addDate(); },
+      'rotate-left': () => rotateBase(-1).catch(toastError),
+      'rotate-right': () => rotateBase(1).catch(toastError),
       text: () => (tool() === 'text' ? addText() : setTool('text')),
-    })[name]?.() ?? setTool(name);
+    }[name];
+    if (run) run(); else setTool(name);
+    // The side follows the button, so its settings and buttons are in sight.
+    const panel = TOOL_PANELS[name];
+    if (panel && doc.open) showPanel(panel, { user: true, crop: name === 'crop' });
   });
   const showTool = (name) => $$('#toolStrip [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
   toolEvents.on('tool', (name) => { showTool(name); hint(); });
@@ -361,6 +381,7 @@ function wireStatus() {
     $('#empty').hidden = open;
     $('#toolStrip').hidden = !open;
     $('#viewAids').hidden = !open;
+    $('#btnClose').hidden = !open;
     for (const id of ['#btnSave', '#btnCopy', '#btnExport', '#btnPrint', '#btnPrintSetup']) $(id).disabled = !open;
     $('#btnUndo').disabled = !canUndo();
     $('#btnRedo').disabled = !canRedo();
