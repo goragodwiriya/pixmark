@@ -427,18 +427,17 @@ window.editor = { doc, view, openPath, placeImage, addText, events, select, setT
 export { escapeHtml, modal };
 
 // ── library modes ──────────────────────────────────────────────────────────
-// hidden: the picture gets the room · side: the library column beside the
-// picture (drag a signature onto it) · full: only the library, to find and
-// pick a picture. Full screen is a trip: opening or placing a picture goes
-// back to hidden or side, whichever was in use. With no picture open there is
-// nothing to edit, so the library stays full screen.
+// side (the main view): the library column beside the picture (drag a
+// signature onto it) · hidden: the picture gets the room · full: only the
+// library, to find and pick a picture. Every mode can be picked at any time,
+// with or without a picture. Full screen is a trip: opening or placing a
+// picture goes back to side or hidden, whichever was in use.
 
 const LIB_KEY = 'pixmark.library';
-let libSide = localStorage.getItem(LIB_KEY) || (localStorage.getItem('img-editor.library') === 'hidden' ? 'hidden' : 'side');
+let libSide = localStorage.getItem(LIB_KEY) === 'hidden' ? 'hidden' : 'side';
 
 function setLibMode(mode) {
   if (mode === 'back') mode = libSide;
-  if (mode !== 'full' && !doc.open) mode = 'full';
   if (mode !== 'full') { libSide = mode; localStorage.setItem(LIB_KEY, mode); }
   const main = $('.main');
   // Hidden and side give the picture a different width: fit it again. Back
@@ -447,15 +446,15 @@ function setLibMode(mode) {
   if (doc.open && was !== 'full' && mode !== 'full' && was !== mode) requestAnimationFrame(() => requestAnimationFrame(() => view.fit())); // after the resize observer
   main.classList.toggle('lib-hidden', mode === 'hidden');
   main.classList.toggle('lib-full', mode === 'full');
-  $('#libMode').querySelectorAll('[data-lib-mode]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.libMode === mode);
-    b.disabled = b.dataset.libMode !== 'full' && !doc.open;
-  });
+  $('#libMode').querySelectorAll('[data-lib-mode]').forEach((b) => b.classList.toggle('active', b.dataset.libMode === mode));
   syncLibrary();
 }
 
 function initLibMode() {
-  setLibMode(doc.open ? libSide : 'full');
-  // A picture opened from anywhere (library, Open, paste, drop) shows it.
-  events.on('open', () => setLibMode($('.main').classList.contains('lib-full') ? 'back' : (doc.open ? libSide : 'full')));
+  setLibMode(libSide);
+  // A picture opened from anywhere (library, Open, paste, URL, drop) shows it.
+  events.on('open', () => {
+    if (doc.open && $('.main').classList.contains('lib-full')) setLibMode('back');
+    else syncLibrary();
+  });
 }

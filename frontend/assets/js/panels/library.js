@@ -83,7 +83,7 @@ function renderSources() {
     <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span><span class="lib-title-btns">
       <button class="icon-btn small" data-mode="full" data-lib-side-only title="${escapeHtml(t('lib.mode_full'))}">${icon('fullscreen')}</button>
       <button class="icon-btn small" data-mode="hidden" data-lib-side-only title="${escapeHtml(t('lib.mode_hidden'))}">${icon('back')}</button>
-      <button class="icon-btn small" data-mode="back" data-lib-full-only title="${escapeHtml(t('lib.back_to_picture'))}" ${doc.open ? '' : 'hidden'}>${icon('close')}</button></span></div>
+      <button class="icon-btn small" data-mode="back" data-lib-full-only title="${escapeHtml(t('lib.back_to_picture'))}">${icon('close')}</button></span></div>
     ${item('data-src="fav"', icon('star', 'i-star'), t('lib.favorites'), `<span class="count">${s.favorites.length || ''}</span>`, w.kind === 'fav')}
     ${item('data-src="recent"', icon('clock'), t('lib.recent'), '', w.kind === 'recent')}
     ${s.roots.map((r) => item(`data-src="root" data-id="${r.id}" title="${escapeHtml(r.path)}"`, icon('folder'), r.name,

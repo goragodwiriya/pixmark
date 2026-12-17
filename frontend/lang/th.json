@@ -45,7 +45,7 @@
   "lib.mode_hidden": "ซ่อนคลัง",
   "lib.mode_side": "แสดงคลังข้างรูป",
   "lib.mode_full": "คลังเต็มจอ",
-  "lib.back_to_picture": "กลับไปที่รูป",
+  "lib.back_to_picture": "ออกจากคลังเต็มจอ",
   "lib.favorites": "รายการโปรด",
   "lib.recent": "เปิดล่าสุด",
   "lib.link": "เชื่อมโฟลเดอร์",

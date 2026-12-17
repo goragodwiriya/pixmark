@@ -45,7 +45,7 @@
   "lib.mode_hidden": "Hide the library",
   "lib.mode_side": "Library beside the picture",
   "lib.mode_full": "Full-screen library",
-  "lib.back_to_picture": "Back to the picture",
+  "lib.back_to_picture": "Leave full screen",
   "lib.favorites": "Favourites",
   "lib.recent": "Recent",
   "lib.link": "Link a folder",
