@@ -207,7 +207,6 @@ function wireKeyboard() {
     if (key === 'g') view.toggleAid('grid');
     else if (key === 'r') view.toggleAid('rulers');
     else if (key === 'm') view.toggleAid('nav');
-    else if (key === 'f') toggleFullscreen();
     else if (key === 'd') addDate();
   });
   document.addEventListener('keyup', (e) => { if (e.key === '\\') setCompare(false); });
@@ -218,30 +217,6 @@ function wireKeyboard() {
 function setCompare(on) {
   view.setCompare(on);
   $('#btnCompare').classList.toggle('active', on);
-}
-
-// In the app, "full screen" maximises the window instead of the window
-// manager's full-screen mode: WebKitGTK paints full screen as a blank white
-// page and stops answering. Leaving restores the window only when it was not
-// maximised before.
-let fullscreen = false;
-let wasMaximised = false;
-async function toggleFullscreen() {
-  fullscreen = !fullscreen;
-  document.body.classList.toggle('fullscreen', fullscreen);
-  const rt = window.runtime;
-  try {
-    if (rt?.WindowMaximise) {
-      if (fullscreen) {
-        wasMaximised = !!(await rt.WindowIsMaximised?.());
-        if (!wasMaximised) rt.WindowMaximise();
-      } else if (!wasMaximised) rt.WindowUnmaximise();
-    }
-    else if (fullscreen) await document.documentElement.requestFullscreen?.();
-    else if (document.fullscreenElement) await document.exitFullscreen();
-  } catch { /* not allowed */ }
-  $('#btnFullscreen').classList.toggle('active', fullscreen);
-  requestAnimationFrame(() => requestAnimationFrame(() => view.fit())); // after the resize observer
 }
 
 function wireViewAids() {
@@ -255,7 +230,6 @@ function wireViewAids() {
   $('#btnGrid').onclick = () => view.toggleAid('grid');
   $('#btnRulers').onclick = () => view.toggleAid('rulers');
   $('#btnNav').onclick = () => view.toggleAid('nav');
-  $('#btnFullscreen').onclick = toggleFullscreen;
   const cmp = $('#btnCompare');
   cmp.addEventListener('pointerdown', (e) => { cmp.setPointerCapture(e.pointerId); setCompare(true); });
   cmp.addEventListener('pointerup', () => setCompare(false));

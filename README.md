@@ -99,7 +99,7 @@
 
 **ช่วยจัดวาง**
 - เส้นช่วยจัดแนวติดขอบและกึ่งกลางของรูปและของชิ้นอื่น กด <kbd>Alt</kbd> ค้างเพื่อปิด
-- ตาราง (พร้อมเส้นแบ่งสามส่วน) ไม้บรรทัด แผนที่ย่อ (navigator) และโหมดเต็มจอ
+- ตาราง (พร้อมเส้นแบ่งสามส่วน) ไม้บรรทัด และแผนที่ย่อ (navigator)
 - ซูมด้วยล้อเมาส์หรือถ่างนิ้วบนทัชแพด เลื่อนมุมมองด้วยการลากพื้นที่ว่าง หรือ <kbd>Ctrl</kbd>+ลาก
 
 **ตรายาง (template)**
@@ -142,7 +142,7 @@
 | <kbd>0</kbd> / <kbd>1</kbd> | พอดีหน้าจอ / ขนาดจริง 100% |
 | <kbd>+</kbd> / <kbd>-</kbd> หรือล้อเมาส์ | ซูม |
 | <kbd>\\</kbd> (กดค้าง) | เทียบกับต้นฉบับ |
-| <kbd>G</kbd> / <kbd>R</kbd> / <kbd>M</kbd> / <kbd>F</kbd> | ตาราง / ไม้บรรทัด / แผนที่ย่อ / เต็มจอ |
+| <kbd>G</kbd> / <kbd>R</kbd> / <kbd>M</kbd> | ตาราง / ไม้บรรทัด / แผนที่ย่อ |
 | ลากพื้นที่ว่าง หรือ <kbd>Ctrl</kbd>+ลาก | เลื่อนมุมมอง |
 | <kbd>Esc</kbd> | จบการพิมพ์ / กลับไปเครื่องมือเลือก / ยกเลิกการเลือก / ยกเลิกการตัด |
 
@@ -222,7 +222,7 @@ make macos          # build/Pixmark.app (ต้องสร้างบน Mac)
 `make deb` สร้าง `build/pixmark_<เวอร์ชัน>_amd64.deb` (เวอร์ชันมาจากไฟล์ `VERSION`) ติดตั้งด้วย
 
 ```sh
-sudo apt install ./build/pixmark_0.2.12_amd64.deb
+sudo apt install ./build/pixmark_0.2.13_amd64.deb
 ```
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
@@ -259,8 +259,8 @@ pixmark --serve 127.0.0.1:8765
 
 ```sh
 make deb windows
-gh release create v0.2.12 build/pixmark_0.2.12_amd64.deb build/bin/pixmark.exe \
-  --title "Pixmark 0.2.12" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
+gh release create v0.2.13 build/pixmark_0.2.13_amd64.deb build/bin/pixmark.exe \
+  --title "Pixmark 0.2.13" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
 ```
 
 เมื่อเปลี่ยนเลขรุ่นใน `VERSION` ให้แก้เลขรุ่นใน `docs/index.html` (บรรทัดรุ่นใต้ปุ่มดาวน์โหลด และคำสั่ง `apt install`) ให้ตรงกัน
