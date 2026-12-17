@@ -19,7 +19,7 @@ import {
 import { previewEvents } from './editor/preview.js';
 import { loadPlugins } from './editor/plugins.js';
 import { initOpenRouter } from './editor/openrouter.js';
-import { initLibrary, linkFolder, refreshLibrary } from './panels/library.js';
+import { initLibrary, linkFolder, refreshLibrary, syncLibrary } from './panels/library.js';
 import { initRail, showPanel, currentPanel } from './panels/rail.js';
 import './panels/doc-panels.js';
 import './panels/develop-panels.js';
@@ -274,8 +274,7 @@ function wireTopbar() {
   $('#btnZoomOut').onclick = () => view.zoomBy(0.8);
   $('#btnZoomReset').onclick = () => view.zoomTo(1);
   $('#btnFit').onclick = () => view.fit();
-  $('#btnLibrary').onclick = () => showLibrary($('.main').classList.contains('no-library'));
-  showLibrary(localStorage.getItem('img-editor.library') !== 'hidden');
+  $('#libMode').addEventListener('click', (e) => { const b = e.target.closest('[data-lib-mode]'); if (b && !b.disabled) setLibMode(b.dataset.libMode); });
   wireOpenMenu();
 
   const themeIcon = () => {
@@ -400,7 +399,8 @@ async function boot() {
   loadUsedGoogleFonts();
   view.init($('#stage'), $('#view'), $('#navigator'));
   initTextEditor($('#textEditor'));
-  initLibrary($('#library'), { open: openPath, hide: () => showLibrary(false) });
+  initLibrary($('#library'), { open: openPath, setMode: setLibMode, placed: () => setLibMode('back') });
+  initLibMode();
   initRail($('#rail'), $('#panelHost'), RAIL_ORDER);
   wireTopbar();
   wireViewAids();
@@ -426,9 +426,32 @@ boot();
 window.editor = { doc, view, openPath, placeImage, addText, events, select, setTool, tool, showPanel, currentPanel, settings };
 export { escapeHtml, modal };
 
-/** Show or hide the library column (only the library: the stage and the side panels stay). */
-function showLibrary(shown) {
-  $('.main').classList.toggle('no-library', !shown);
-  $('#btnLibrary').classList.toggle('active', shown);
-  localStorage.setItem('img-editor.library', shown ? 'shown' : 'hidden');
+// ── library modes ──────────────────────────────────────────────────────────
+// hidden: the picture gets the room · side: the library column beside the
+// picture (drag a signature onto it) · full: only the library, to find and
+// pick a picture. Full screen is a trip: opening or placing a picture goes
+// back to hidden or side, whichever was in use. With no picture open there is
+// nothing to edit, so the library stays full screen.
+
+const LIB_KEY = 'pixmark.library';
+let libSide = localStorage.getItem(LIB_KEY) || (localStorage.getItem('img-editor.library') === 'hidden' ? 'hidden' : 'side');
+
+function setLibMode(mode) {
+  if (mode === 'back') mode = libSide;
+  if (mode !== 'full' && !doc.open) mode = 'full';
+  if (mode !== 'full') { libSide = mode; localStorage.setItem(LIB_KEY, mode); }
+  const main = $('.main');
+  main.classList.toggle('lib-hidden', mode === 'hidden');
+  main.classList.toggle('lib-full', mode === 'full');
+  $('#libMode').querySelectorAll('[data-lib-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.libMode === mode);
+    b.disabled = b.dataset.libMode !== 'full' && !doc.open;
+  });
+  syncLibrary();
+}
+
+function initLibMode() {
+  setLibMode(doc.open ? libSide : 'full');
+  // A picture opened from anywhere (library, Open, paste, drop) shows it.
+  events.on('open', () => setLibMode($('.main').classList.contains('lib-full') ? 'back' : (doc.open ? libSide : 'full')));
 }

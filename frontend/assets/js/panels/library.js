@@ -18,10 +18,11 @@ const lib = {
   open: null, // (path, mod) => opens a picture; set by main.js
 };
 
-export function initLibrary(root, { open, hide }) {
+export function initLibrary(root, { open, setMode, placed }) {
   lib.root = root;
   lib.open = open;
-  lib.hide = hide;
+  lib.setMode = setMode;
+  lib.placed = placed;
   root.innerHTML = `
     <div class="lib-sources" id="libSources"></div>
     <div class="lib-browser">
@@ -39,9 +40,12 @@ export function initLibrary(root, { open, hide }) {
   $('#libRefresh').onclick = () => load();
   $('#libClear').onclick = clearRecent;
   // Card size as columns: three to see many files, one to tell pictures apart.
+  // Full screen fills the width with cards of about this size instead.
   const SIZES = { S: 3, M: 2, L: 1 };
+  const MIN = { S: '140px', M: '210px', L: '320px' };
   const setSize = (k) => {
     lib.root.style.setProperty('--lib-cols', SIZES[k] || SIZES.M);
+    lib.root.style.setProperty('--lib-min', MIN[k] || MIN.M);
     $('#libSize').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.size === k));
     localStorage.setItem('img-editor.thumb-size', k);
   };
@@ -76,7 +80,10 @@ function renderSources() {
   const item = (attrs, ic, name, extra = '', active = false) =>
     `<div class="src ${active ? 'active' : ''}" ${attrs}>${ic}<span class="name">${escapeHtml(name)}</span>${extra}</div>`;
   $('#libSources').innerHTML = `
-    <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span><button class="icon-btn small" data-hide title="${escapeHtml(t('lib.hide'))}">${icon('back')}</button></div>
+    <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span><span class="lib-title-btns">
+      <button class="icon-btn small" data-mode="full" data-lib-side-only title="${escapeHtml(t('lib.mode_full'))}">${icon('fullscreen')}</button>
+      <button class="icon-btn small" data-mode="hidden" data-lib-side-only title="${escapeHtml(t('lib.mode_hidden'))}">${icon('back')}</button>
+      <button class="icon-btn small" data-mode="back" data-lib-full-only title="${escapeHtml(t('lib.back_to_picture'))}" ${doc.open ? '' : 'hidden'}>${icon('close')}</button></span></div>
     ${item('data-src="fav"', icon('star', 'i-star'), t('lib.favorites'), `<span class="count">${s.favorites.length || ''}</span>`, w.kind === 'fav')}
     ${item('data-src="recent"', icon('clock'), t('lib.recent'), '', w.kind === 'recent')}
     ${s.roots.map((r) => item(`data-src="root" data-id="${r.id}" title="${escapeHtml(r.path)}"`, icon('folder'), r.name,
@@ -86,7 +93,8 @@ function renderSources() {
 }
 
 async function onSourceClick(e) {
-  if (e.target.closest('[data-hide]')) return lib.hide?.();
+  const mode = e.target.closest('[data-mode]');
+  if (mode) return lib.setMode?.(mode.dataset.mode);
   if (e.target.closest('[data-link]')) return linkFolder();
   const menu = e.target.closest('[data-root-menu]');
   if (menu) return rootMenu(menu.dataset.rootMenu);
@@ -189,6 +197,9 @@ async function load({ quiet = false } = {}) {
 }
 
 export const refreshLibrary = () => load({ quiet: true });
+
+/** The full-screen library's "back to the picture" button follows whether a picture is open. */
+export const syncLibrary = () => renderSources();
 
 function renderCrumbs() {
   const w = lib.where;
@@ -309,6 +320,12 @@ async function forget(path) {
 async function place(path, mod, at = null) {
   if (!doc.open) return lib.open(path, mod);
   try {
+    // From the full-screen library: show the picture first, so the new layer
+    // lands in the middle of what is on screen.
+    if (lib.root.closest('.lib-full')) {
+      lib.placed?.();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
     await placeImage(path, { version: mod, at, name: basename(path) });
   } catch (err) { toastError(err); }
 }
