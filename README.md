@@ -10,6 +10,7 @@
 สิ่งที่โปรแกรมเก็บไว้มีเพียงที่อยู่ไฟล์ (path) ล้างเครื่องหรือลบแคชแล้วรูปก็ยังอยู่ครบ เพราะเป็นไฟล์ของคุณเอง
 
 สร้างด้วย Go + [Wails v2](https://wails.io) ส่วนหน้าจอเป็น HTML/CSS/JavaScript ล้วน
+เว็บไซต์: https://goragodwiriya.github.io/pixmark/ (ไฟล์อยู่ในโฟลเดอร์ `docs/` ดูหัวข้อเผยแพร่บน GitHub)
 ชื่อคำสั่งคือ `pixmark` (เดิมชื่อ Editor / `img-editor`: เปิดเวอร์ชันใหม่ครั้งแรก โปรแกรมจะย้ายโฟลเดอร์ตั้งค่า ตรายาง และแคชจากชื่อเดิมมาให้เอง)
 
 ## ใช้งานเร็ว ๆ: รับรองสำเนาบัตร
@@ -208,7 +209,7 @@ make macos          # build/Pixmark.app (ต้องสร้างบน Mac)
 `make deb` สร้าง `build/pixmark_<เวอร์ชัน>_amd64.deb` (เวอร์ชันมาจากไฟล์ `VERSION`) ติดตั้งด้วย
 
 ```sh
-sudo apt install ./build/pixmark_0.1.0_amd64.deb
+sudo apt install ./build/pixmark_0.2.0_amd64.deb
 ```
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
@@ -232,6 +233,26 @@ pixmark --serve 127.0.0.1:8765
 
 โปรแกรมจะพิมพ์ลิงก์ที่มี token ออกมา ให้เปิดลิงก์นั้นในเบราว์เซอร์ โหมดนี้รับการเชื่อมต่อจากเครื่องนี้เท่านั้น
 และตรวจทั้ง Host header และ token ทุกคำขอ โหมดนี้ไม่มีหน้าต่างเลือกไฟล์ของระบบ
+
+## เผยแพร่บน GitHub
+
+หน้าเว็บ (landing page) อยู่ใน `docs/` เป็น HTML ไฟล์เดียว ไม่ต้อง build มีภาษาไทยและอังกฤษ และเปลี่ยนธีมมืด/สว่างตามเครื่องผู้ชม
+
+1. push repo ขึ้น GitHub ในชื่อ `goragodwiriya/pixmark` (ถ้าใช้ชื่ออื่น ให้แทนที่ `goragodwiriya/pixmark` ใน `docs/index.html` ทุกจุด)
+2. Settings › Pages › Build and deployment › Source: **Deploy from a branch** › Branch: `main` โฟลเดอร์ `/docs`
+3. หน้าเว็บจะอยู่ที่ `https://goragodwiriya.github.io/pixmark/`
+
+ปุ่มดาวน์โหลดในหน้าเว็บชี้ไปที่ Releases รุ่นล่าสุด ออกรุ่นใหม่ด้วย:
+
+```sh
+make deb windows
+gh release create v0.2.0 build/pixmark_0.2.0_amd64.deb build/bin/pixmark.exe \
+  --title "Pixmark 0.2.0" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
+```
+
+เมื่อเปลี่ยนเลขรุ่นใน `VERSION` ให้แก้เลขรุ่นใน `docs/index.html` (บรรทัดรุ่นใต้ปุ่มดาวน์โหลด และคำสั่ง `apt install`) ให้ตรงกัน
+ภาพหน้าจอใน `docs/assets/shots/` ถ่ายจากโปรแกรมจริงด้วยไฟล์ตัวอย่าง (บัตรสมาชิกที่มีคำว่า SAMPLE ไม่ใช่เอกสารจริง)
+มีทั้งภาษาไทย (`-th`) และอังกฤษ (`-en`) ขนาด 1920×1200 แบบ WebP ส่วน `docs/assets/og.png` เป็นภาพที่ขึ้นเวลาแชร์ลิงก์
 
 ## ข้อมูลอยู่ที่ไหน
 

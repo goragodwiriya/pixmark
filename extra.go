@@ -16,8 +16,8 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/goragodwiriya/editor/internal/encode"
-	"github.com/goragodwiriya/editor/internal/pdf"
+	"github.com/goragodwiriya/pixmark/internal/encode"
+	"github.com/goragodwiriya/pixmark/internal/pdf"
 )
 
 // mkdir makes a folder for slices or a batch run. With unique, an existing

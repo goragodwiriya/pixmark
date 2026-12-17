@@ -17,11 +17,11 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/goragodwiriya/editor/internal/clip"
-	"github.com/goragodwiriya/editor/internal/config"
-	"github.com/goragodwiriya/editor/internal/encode"
-	"github.com/goragodwiriya/editor/internal/library"
-	"github.com/goragodwiriya/editor/internal/pdf"
+	"github.com/goragodwiriya/pixmark/internal/clip"
+	"github.com/goragodwiriya/pixmark/internal/config"
+	"github.com/goragodwiriya/pixmark/internal/encode"
+	"github.com/goragodwiriya/pixmark/internal/library"
+	"github.com/goragodwiriya/pixmark/internal/pdf"
 )
 
 // App is the one object the page talks to: every request is

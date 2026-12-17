@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Pixmark: a picture with a mark (seal + check) on it. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8dff"/>
+      <stop offset="1" stop-color="#5b3fe0"/>
+    </linearGradient>
+    <linearGradient id="seal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc43d"/>
+      <stop offset="1" stop-color="#ff8a1f"/>
+    </linearGradient>
+    <clipPath id="photo">
+      <rect x="92" y="112" width="300" height="236" rx="30"/>
+    </clipPath>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="110" fill="url(#bg)"/>
+  <g transform="rotate(-7 242 230)">
+    <rect x="80" y="100" width="324" height="260" rx="40" fill="#fff"/>
+    <g clip-path="url(#photo)">
+      <rect x="92" y="112" width="300" height="236" fill="#dbe7ff"/>
+      <circle cx="318" cy="170" r="28" fill="#ffc43d"/>
+      <path d="M92 300l86-92 70 74 44-42 100 108v40H92z" fill="#6f93ff"/>
+    </g>
+  </g>
+  <circle cx="372" cy="364" r="98" fill="#1d2a6b" opacity=".18"/>
+  <circle cx="366" cy="356" r="96" fill="url(#seal)" stroke="#fff" stroke-width="14"/>
+  <circle cx="366" cy="356" r="70" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round" opacity=".85"/>
+  <path d="M326 358l28 28 54-58" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

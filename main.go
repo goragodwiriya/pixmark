@@ -18,8 +18,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
-	"github.com/goragodwiriya/editor/internal/config"
-	"github.com/goragodwiriya/editor/internal/library"
+	"github.com/goragodwiriya/pixmark/internal/config"
+	"github.com/goragodwiriya/pixmark/internal/library"
 )
 
 // Version is stamped at build time (-ldflags "-X main.Version=...").

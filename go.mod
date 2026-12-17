@@ -1,4 +1,4 @@
-module github.com/goragodwiriya/editor
+module github.com/goragodwiriya/pixmark
 
 go 1.26.0
 

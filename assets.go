@@ -14,7 +14,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 
-	"github.com/goragodwiriya/editor/internal/library"
+	"github.com/goragodwiriya/pixmark/internal/library"
 )
 
 var languages = []string{"th", "en"}
