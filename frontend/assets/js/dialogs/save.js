@@ -69,24 +69,25 @@ function b64ToBlob(b64, type) {
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', pdf: 'application/pdf' };
 
 /**
- * Write a canvas as a file. opts: {format, quality, pdfPage, path, dest:
+ * Write a canvas as a file. opts: {format, quality, pdfPage, sheet (a print
+ * layout for PDF), path, dest:
  * 'next'|'choose', quiet}. Returns the saved entry, or null when cancelled.
  */
 export async function writeCanvas(canvas, opts) {
-  const { format, quality = 92, pdfPage = 'a4-card', path, dest = 'next' } = opts;
+  const { format, quality = 92, pdfPage = 'a4-card', sheet, path, dest = 'next' } = opts;
   const blob = await encodeCanvas(canvas, format, quality);
   if (app.mode === 'serve' && dest === 'choose') {
     // The browser has no save dialog of ours: download instead.
     let out = blob;
     if (format !== 'jpg' && format !== 'png') {
-      const b64 = await call('file.encode', { data: await blobToBase64(blob), format, quality, pdfPage });
+      const b64 = await call('file.encode', { data: await blobToBase64(blob), format, quality, pdfPage, sheet });
       out = b64ToBlob(b64, MIME[format]);
     }
     download(out, basename(path));
     return { path: basename(path), downloaded: true };
   }
   const res = await call('file.save', {
-    data: await blobToBase64(blob), format, quality, pdfPage, path, ask: dest === 'choose', unique: dest !== 'choose',
+    data: await blobToBase64(blob), format, quality, pdfPage, sheet, path, ask: dest === 'choose', unique: dest !== 'choose',
   });
   if (!res || res.cancelled) return null;
   return res;

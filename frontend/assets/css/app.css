@@ -50,6 +50,15 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+
+/* Printing (dialogs/print.js): only the laid-out sheet goes to paper. */
+#printRoot { display: none; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(#printRoot) { display: none !important; }
+  #printRoot { display: block; }
+  .print-page { display: block; break-after: avoid; }
+}
 body {
   background: var(--bg);
   color: var(--text);
@@ -416,3 +425,13 @@ body.fullscreen .main { grid-template-columns: 0 1fr 360px; }
 .toast.busy { border-color: var(--accent); }
 .toast.busy::before { content: ''; width: 12px; height: 12px; flex: none; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* The print dialog: settings on the left, the page on the right. */
+.print-dlg { display: flex; gap: 16px; align-items: flex-start; }
+.print-form { flex: 1; min-width: 0; }
+.print-form .panel { padding: 0; border: 0; }
+.print-form .row > label { width: 110px; flex: none; }
+.print-preview { width: 300px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.print-preview canvas { box-shadow: 0 1px 6px rgba(0,0,0,.25); border-radius: 2px; background: #fff; }
+.print-preview .hint { text-align: center; margin: 0; }
+@media (max-width: 720px) { .print-dlg { flex-direction: column; } .print-preview { width: 100%; } }

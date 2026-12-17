@@ -21,7 +21,6 @@ import (
 	"github.com/goragodwiriya/pixmark/internal/config"
 	"github.com/goragodwiriya/pixmark/internal/encode"
 	"github.com/goragodwiriya/pixmark/internal/library"
-	"github.com/goragodwiriya/pixmark/internal/pdf"
 )
 
 // App is the one object the page talks to: every request is
@@ -576,7 +575,7 @@ func (a *App) save(p args) (any, error) {
 	}
 	switch format {
 	case "pdf":
-		if data, err = pdf.FromJPEG(data, p.str("pdfPage")); err != nil {
+		if data, err = pdfFrom(data, p); err != nil {
 			return nil, fail("err.save", err.Error())
 		}
 	case "webp", "avif":

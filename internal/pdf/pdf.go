@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"image/color"
 	"image/jpeg"
+	"strings"
 )
 
 // Page layouts.
@@ -25,14 +27,14 @@ const (
 	cardLong = 85.6 * mm
 )
 
-// FromJPEG builds the PDF.
-func FromJPEG(data []byte, page string) ([]byte, error) {
+// jpegInfo reads the size and colour space of a JPEG.
+func jpegInfo(data []byte) (image.Config, string, error) {
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, fmt.Errorf("pdf: not a JPEG: %w", err)
+		return cfg, "", fmt.Errorf("pdf: not a JPEG: %w", err)
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, errors.New("pdf: empty image")
+		return cfg, "", errors.New("pdf: empty image")
 	}
 	space := "/DeviceRGB"
 	switch cfg.ColorModel {
@@ -40,6 +42,15 @@ func FromJPEG(data []byte, page string) ([]byte, error) {
 		space = "/DeviceGray"
 	case color.CMYKModel:
 		space = "/DeviceCMYK"
+	}
+	return cfg, space, nil
+}
+
+// FromJPEG builds the PDF.
+func FromJPEG(data []byte, page string) ([]byte, error) {
+	cfg, space, err := jpegInfo(data)
+	if err != nil {
+		return nil, err
 	}
 
 	iw, ih := float64(cfg.Width), float64(cfg.Height)
@@ -71,7 +82,50 @@ func FromJPEG(data []byte, page string) ([]byte, error) {
 	}
 
 	content := fmt.Sprintf("q %.3f 0 0 %.3f %.3f %.3f cm /Im0 Do Q", dw, dh, x, y)
+	return write(data, cfg, space, pw, ph, content), nil
+}
 
+// Sheet is a printed page laid out by the page: sizes in millimetres, the
+// origin at the top left, as on screen.
+type Sheet struct {
+	W, H  float64      // the paper
+	Items [][4]float64 // where the picture goes: x, y, width, height
+	Lines [][4]float64 // cut marks: x1, y1, x2, y2
+}
+
+// FromJPEGSheet puts the picture on the page at every item of the sheet,
+// with the cut marks as thin grey lines. The JPEG is embedded once.
+func FromJPEGSheet(data []byte, s Sheet) ([]byte, error) {
+	cfg, space, err := jpegInfo(data)
+	if err != nil {
+		return nil, err
+	}
+	if s.W < 20 || s.H < 20 || s.W > 2000 || s.H > 2000 {
+		return nil, errors.New("pdf: bad paper size")
+	}
+	if len(s.Items) == 0 || len(s.Items) > 500 || len(s.Lines) > 5000 {
+		return nil, errors.New("pdf: bad layout")
+	}
+	pw, ph := s.W*mm, s.H*mm
+	var c strings.Builder
+	for _, r := range s.Items {
+		if r[2] <= 0 || r[3] <= 0 {
+			return nil, errors.New("pdf: bad layout")
+		}
+		fmt.Fprintf(&c, "q %.3f 0 0 %.3f %.3f %.3f cm /Im0 Do Q\n", r[2]*mm, r[3]*mm, r[0]*mm, ph-(r[1]+r[3])*mm)
+	}
+	if len(s.Lines) > 0 {
+		c.WriteString("q 0.25 w 0.35 G\n")
+		for _, l := range s.Lines {
+			fmt.Fprintf(&c, "%.3f %.3f m %.3f %.3f l S\n", l[0]*mm, ph-l[1]*mm, l[2]*mm, ph-l[3]*mm)
+		}
+		c.WriteString("Q\n")
+	}
+	return write(data, cfg, space, pw, ph, c.String()), nil
+}
+
+// write lays out a one-page PDF with the JPEG as image /Im0.
+func write(data []byte, cfg image.Config, space string, pw, ph float64, content string) []byte {
 	var out bytes.Buffer
 	offsets := make([]int, 0, 5)
 	obj := func(body string, stream []byte) {
@@ -99,5 +153,5 @@ func FromJPEG(data []byte, page string) ([]byte, error) {
 		fmt.Fprintf(&out, "%010d 00000 n \n", off)
 	}
 	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
-	return out.Bytes(), nil
+	return out.Bytes()
 }

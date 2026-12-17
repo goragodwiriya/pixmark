@@ -58,7 +58,7 @@ func (a *App) encodeOnly(p args) (any, error) {
 	}
 	switch p.str("format") {
 	case "pdf":
-		data, err = pdf.FromJPEG(data, p.str("pdfPage"))
+		data, err = pdfFrom(data, p)
 	case "webp", "avif":
 		data, err = encode.FromPNG(data, p.str("format"), p.int("quality"))
 	case "jpg", "png":
@@ -69,6 +69,33 @@ func (a *App) encodeOnly(p args) (any, error) {
 		return nil, fail("err.save", err.Error())
 	}
 	return base64.StdEncoding.EncodeToString(data), nil
+}
+
+// pdfFrom makes the PDF: a print sheet laid out by the page ("sheet":
+// {w, h, items, lines} in millimetres), or one of the page layouts.
+func pdfFrom(data []byte, p args) ([]byte, error) {
+	raw, ok := p["sheet"].(map[string]any)
+	if !ok {
+		return pdf.FromJPEG(data, p.str("pdfPage"))
+	}
+	quads := func(v any) [][4]float64 {
+		list, _ := v.([]any)
+		out := make([][4]float64, 0, len(list))
+		for _, it := range list {
+			nums, _ := it.([]any)
+			if len(nums) != 4 {
+				continue
+			}
+			var q [4]float64
+			for i, n := range nums {
+				q[i], _ = n.(float64)
+			}
+			out = append(out, q)
+		}
+		return out
+	}
+	num := func(v any) float64 { f, _ := v.(float64); return f }
+	return pdf.FromJPEGSheet(data, pdf.Sheet{W: num(raw["w"]), H: num(raw["h"]), Items: quads(raw["items"]), Lines: quads(raw["lines"])})
 }
 
 func (a *App) pickFolder(title, dir string) (any, error) {

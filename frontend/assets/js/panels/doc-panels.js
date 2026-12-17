@@ -65,7 +65,7 @@ registerPanel({
         <div class="keys">${[
           ['V', 'tool.select'], ['T', 'tool.text'], ['U', 'tool.shape'], ['A', 'tool.line'], ['N', 'tool.note'],
           ['B', 'tool.draw'], ['E', 'tool.erase'], ['I', 'tool.picker'], ['C', 'tool.crop'],
-          ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Del', 'props.delete'],
+          ['Ctrl+P', 'keys.print'], ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Del', 'props.delete'],
           ['+ − 0 1', 'keys.zoom'], ['G R M', 'keys.aids'], ['\\', 'keys.compare'], ['F', 'keys.fullscreen'],
         ].map(([k, l]) => `<kbd>${escapeHtml(k)}</kbd><span>${escapeHtml(t(l))}</span>`).join('')}</div>
       </div>`;

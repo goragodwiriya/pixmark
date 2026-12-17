@@ -105,6 +105,7 @@
 
 **บันทึกและส่งต่อ**
 - PNG, JPG, WebP, AVIF และ PDF แบบ "ขนาดรูป", "A4" หรือ "บัตรบน A4" (ด้านยาว 85.6 มม. วางชิดบน เหมือนถ่ายเอกสาร)
+- พิมพ์ (<kbd>Ctrl</kbd>+<kbd>P</kbd>): เลือกกระดาษ A4, A5, Letter หรือรูปถ่าย 4×6 นิ้ว แนวตั้งหรือนอน ขนาดบัตรจริง พอดีหน้า หรือกำหนดความกว้างเอง (มม.) พิมพ์หลายชิ้นต่อแผ่นจนเต็มแผ่นได้ มีเส้นตัด ดูตัวอย่างหน้ากระดาษก่อนพิมพ์ แล้วสั่งพิมพ์หรือบันทึกเป็น PDF ตามที่จัดไว้
 - ปรับขนาด 10–400% คุณภาพ และสีพื้น พร้อมบอก **ขนาดไฟล์โดยประมาณ** ก่อนบันทึก
 - บันทึกข้างไฟล์เดิมพร้อมคำต่อท้าย ถ้าชื่อซ้ำจะเติม " (2)" ให้เอง หรือเลือกที่เก็บเอง
 - **ตัดเป็นชิ้น** 2, 4, 6, 8 หรือ 9 ชิ้น (เช่น โพสต์ต่อกันใน Instagram) บันทึกลงโฟลเดอร์ใหม่ข้างไฟล์ต้นฉบับ
@@ -122,6 +123,7 @@
 | คีย์ | ทำอะไร |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> / <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd> | เปิดรูป / บันทึก / แผงส่งออก |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | พิมพ์ |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | คัดลอกอัจฉริยะ (ส่วนที่ตัด › ชิ้นที่เลือก › ทั้งรูป) |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | วางรูป / วางเป็นรูปใหม่ |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | ย้อนกลับ / ทำซ้ำ |
@@ -216,7 +218,7 @@ make macos          # build/Pixmark.app (ต้องสร้างบน Mac)
 `make deb` สร้าง `build/pixmark_<เวอร์ชัน>_amd64.deb` (เวอร์ชันมาจากไฟล์ `VERSION`) ติดตั้งด้วย
 
 ```sh
-sudo apt install ./build/pixmark_0.2.6_amd64.deb
+sudo apt install ./build/pixmark_0.2.7_amd64.deb
 ```
 
 แพ็กเกจมีโปรแกรม `/usr/bin/pixmark` เมนูพร้อม "เปิดด้วย" สำหรับไฟล์รูป ไอคอนทุกขนาด man page (`man pixmark`) และข้อมูล AppStream
@@ -253,8 +255,8 @@ pixmark --serve 127.0.0.1:8765
 
 ```sh
 make deb windows
-gh release create v0.2.6 build/pixmark_0.2.6_amd64.deb build/bin/pixmark.exe \
-  --title "Pixmark 0.2.6" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
+gh release create v0.2.7 build/pixmark_0.2.7_amd64.deb build/bin/pixmark.exe \
+  --title "Pixmark 0.2.7" --notes "สิ่งที่เปลี่ยนในรุ่นนี้"
 ```
 
 เมื่อเปลี่ยนเลขรุ่นใน `VERSION` ให้แก้เลขรุ่นใน `docs/index.html` (บรรทัดรุ่นใต้ปุ่มดาวน์โหลด และคำสั่ง `apt install`) ให้ตรงกัน

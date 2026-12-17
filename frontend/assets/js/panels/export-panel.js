@@ -12,6 +12,7 @@ import {
   FORMATS, exportPrefs, rememberPrefs, exportPicture, estimateSize, sliceGrid, saveSlices, copyCanvas, finishedCanvas, suggestedPath,
 } from '../dialogs/save.js';
 import { openBatch } from '../dialogs/batch.js';
+import { printDialog } from '../dialogs/print.js';
 
 const state = { ...exportPrefs(), name: '', dest: 'next', slices: 0, turn: false, preview: true };
 
@@ -63,6 +64,7 @@ export function exportPanel(el) {
         { type: 'buttons', items: [
           { act: 'save', text: 'save.save', icon: 'save', primary: true },
           { act: 'copy', text: 'top.copy', icon: 'copy' },
+          { act: 'print', text: 'top.print', icon: 'print' },
         ] },
       ],
     },
@@ -90,6 +92,8 @@ export function exportPanel(el) {
         await exportPicture({ ...state, fileName, dest: state.dest });
       } else if (act === 'copy') {
         await copyCanvas(await finishedCanvas('png', state.scale));
+      } else if (act === 'print') {
+        await printDialog();
       } else if (act === 'slice') {
         const dir = await saveSlices({ ...sliceGrid(state.slices, state.turn), format: state.format, quality: state.quality, scale: state.scale, background: state.background });
         if (dir) {

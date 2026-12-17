@@ -103,3 +103,32 @@ func TestNotJPEG(t *testing.T) {
 		t.Fatal("a PNG was accepted")
 	}
 }
+
+func TestSheet(t *testing.T) {
+	data := jpegOf(t, 856, 540)
+	doc, err := FromJPEGSheet(data, Sheet{
+		W: 210, H: 297,
+		Items: [][4]float64{{10, 10, 85.6, 54}, {100, 10, 85.6, 54}},
+		Lines: [][4]float64{{10, 2, 10, 7}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Count(doc, data) != 1 {
+		t.Fatal("the JPEG must be embedded once")
+	}
+	if n := len(placed.FindAll(doc, -1)); n != 2 {
+		t.Fatalf("%d copies, want 2", n)
+	}
+	p := numbers(t, placed, doc)
+	// 10 mm from the left, the top 10 mm below the top of the page.
+	if !near(p[0], 85.6*mm) || !near(p[2], 10*mm) || !near(p[3]+p[1], 841.890-10*mm) {
+		t.Fatalf("first copy %v", p)
+	}
+	if !bytes.Contains(doc, []byte(" l S")) {
+		t.Fatal("cut marks missing")
+	}
+	if _, err := FromJPEGSheet(data, Sheet{W: 210, H: 297}); err == nil {
+		t.Fatal("an empty sheet must fail")
+	}
+}
