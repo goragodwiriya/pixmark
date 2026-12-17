@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeOpenRouter answers like the API and records the last request body.
@@ -23,6 +25,15 @@ func fakeOpenRouter(t *testing.T, handle func(w http.ResponseWriter, r *http.Req
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("PIXMARK_OPENROUTER_URL", srv.URL)
+	resetModelCache()
+	t.Cleanup(resetModelCache)
+}
+
+func resetModelCache() {
+	openRouter.mu.Lock()
+	openRouter.models = map[string][]orModel{}
+	openRouter.cachedAt = map[string]time.Time{}
+	openRouter.mu.Unlock()
 }
 
 func TestOpenRouterKeyStaysHere(t *testing.T) {
@@ -79,6 +90,10 @@ func TestOpenRouterImage(t *testing.T) {
 	app := newTestApp(t)
 	_, _ = app.orSave(args{"key": "sk-or-v1-0123456789abcdef", "consent": true})
 	fakeOpenRouter(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+		if r.URL.Path == "/images/models" {
+			w.WriteHeader(http.StatusServiceUnavailable) // list unavailable: the request goes as asked
+			return
+		}
 		if r.URL.Path != "/images" || r.Header.Get("Authorization") != "Bearer sk-or-v1-0123456789abcdef" {
 			t.Errorf("request %s %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
@@ -100,6 +115,49 @@ func TestOpenRouterImage(t *testing.T) {
 	}
 	if _, err := app.orImage(args{"image": "AAAA", "mime": "text/html"}); errKey(err) != "err.bad_request" {
 		t.Fatalf("odd mime accepted: %v", err)
+	}
+}
+
+// Each model gets only the fields it takes (a real 400 from OpenRouter:
+// "Recraft background removal takes no prompt; send only the image").
+func TestOpenRouterImageFitsTheModel(t *testing.T) {
+	app := newTestApp(t)
+	_, _ = app.orSave(args{"key": "sk-or-v1-0123456789abcdef", "consent": true})
+	var got map[string]any
+	fakeOpenRouter(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+		if r.URL.Path == "/images/models" {
+			_, _ = w.Write([]byte(`{"data":[
+			 {"id":"recraft/remove-background","architecture":{"input_modalities":["image"]},
+			  "supported_parameters":{"n":{"type":"range","min":1,"max":1},"input_references":{"type":"range","min":1,"max":1}}},
+			 {"id":"google/gemini-3.1-flash-image","architecture":{"input_modalities":["image","text"]},
+			  "supported_parameters":{"aspect_ratio":{"type":"enum","values":["3:2"]},"resolution":{"type":"enum","values":["2K"]},
+			   "n":{"type":"range","min":1,"max":1},"input_references":{"type":"range","min":0,"max":14}}},
+			 {"id":"krea/k3-edit","architecture":{"input_modalities":["text","image"]},
+			  "supported_parameters":{"input_references":{"type":"range","min":0,"max":1}}}]}`))
+			return
+		}
+		got = body
+		_, _ = w.Write([]byte(`{"data":[{"b64_json":"iVBORw0KGgo="}]}`))
+	})
+	ask := args{"prompt": "do it", "image": "AAAA", "mime": "image/png", "aspect_ratio": "3:2", "resolution": "2K", "background": "transparent"}
+	for model, want := range map[string][]string{
+		"recraft/remove-background":     {"input_references", "model", "n"},
+		"google/gemini-3.1-flash-image": {"aspect_ratio", "input_references", "model", "n", "prompt", "resolution"},
+		"krea/k3-edit":                  {"input_references", "model", "prompt"},
+		"other/not-listed":              {"aspect_ratio", "background", "input_references", "model", "n", "prompt", "resolution"},
+	} {
+		ask["model"] = model
+		if _, err := app.orImage(ask); err != nil {
+			t.Fatalf("%s: %v", model, err)
+		}
+		keys := []string{}
+		for k := range got {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		if strings.Join(keys, ",") != strings.Join(want, ",") {
+			t.Errorf("%s sent %v, want %v", model, keys, want)
+		}
 	}
 }
 

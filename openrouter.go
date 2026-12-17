@@ -272,6 +272,37 @@ type orModel struct {
 	RefsMin     int      `json:"refsMin"`
 	RefsMax     int      `json:"refsMax"`
 	Transparent bool     `json:"transparent,omitempty"`
+	// Image models only: whether it takes a text instruction (a cut-out
+	// model takes the picture alone and refuses a prompt), and the request
+	// fields it accepts.
+	Prompt bool     `json:"prompt,omitempty"`
+	Params []string `json:"params,omitempty"`
+}
+
+func (m orModel) takes(field string) bool {
+	for _, p := range m.Params {
+		if p == field {
+			return true
+		}
+	}
+	return false
+}
+
+// orImageModel looks a model up in the Images API list. ok is false when the
+// list cannot be had (offline) or does not name the model: the request is
+// then sent as asked.
+func (a *App) orImageModel(id string) (orModel, bool) {
+	list, err := a.orModels("image")
+	if err != nil {
+		return orModel{}, false
+	}
+	models, _ := list.([]orModel)
+	for _, m := range models {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return orModel{}, false
 }
 
 // orModels lists the models for "image" (edit or make a picture from a
@@ -330,6 +361,9 @@ func parseImageModels(data []byte) ([]orModel, error) {
 			ID     string             `json:"id"`
 			Name   string             `json:"name"`
 			Params map[string]orParam `json:"supported_parameters"`
+			Arch   struct {
+				In []string `json:"input_modalities"`
+			} `json:"architecture"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(data, &r); err != nil {
@@ -342,6 +376,13 @@ func parseImageModels(data []byte) ([]orModel, error) {
 			continue // cannot take a picture to work on
 		}
 		om := orModel{ID: m.ID, Name: m.Name, RefsMin: int(refs.Min), RefsMax: int(refs.Max)}
+		for _, in := range m.Arch.In {
+			om.Prompt = om.Prompt || in == "text"
+		}
+		for k := range m.Params {
+			om.Params = append(om.Params, k)
+		}
+		sort.Strings(om.Params)
 		if p, ok := m.Params["aspect_ratio"]; ok {
 			om.Aspects = p.Values
 		}
@@ -431,9 +472,15 @@ func (a *App) orImage(p args) (any, error) {
 	if !modelIDRe(model) {
 		return nil, fail("err.bad_request")
 	}
-	body := map[string]any{"model": model, "prompt": p.str("prompt"), "n": 1}
-	if body["prompt"] == "" {
-		body["prompt"] = "Edit the image."
+	// Send only what the model takes: a cut-out model refuses a prompt, and
+	// some models refuse n. A model not in the list gets the request as is.
+	info, known := a.orImageModel(model)
+	body := map[string]any{"model": model}
+	if prompt := p.str("prompt"); prompt != "" && (!known || info.Prompt) {
+		body["prompt"] = prompt
+	}
+	if !known || info.takes("n") {
+		body["n"] = 1
 	}
 	if img := p.str("image"); img != "" {
 		u, err := dataURL(img, p.str("mime"))
@@ -443,9 +490,12 @@ func (a *App) orImage(p args) (any, error) {
 		body["input_references"] = []any{map[string]any{"type": "image_url", "image_url": map[string]string{"url": u}}}
 	}
 	for _, k := range []string{"aspect_ratio", "resolution", "background", "output_format"} {
-		if v := p.str(k); v != "" {
+		if v := p.str(k); v != "" && (!known || info.takes(k)) {
 			body[k] = v
 		}
+	}
+	if known && body["prompt"] == nil && body["input_references"] == nil {
+		return nil, fail("err.bad_request") // nothing for the model to work on
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
