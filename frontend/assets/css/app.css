@@ -175,7 +175,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .lib-size button { min-width: 24px; padding: 0 6px; height: 24px; font-size: 11.5px; }
 .lib-search input { padding-left: 30px; height: 30px; }
 .lib-search .icon { position: absolute; left: 17px; top: 7px; width: 16px; height: 16px; color: var(--faint); }
-.lib-grid { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb, 124px), 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+.lib-grid { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 12px; display: grid; grid-template-columns: repeat(var(--lib-cols, 2), minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
 .lib-empty { grid-column: 1 / -1; padding: 24px 10px; text-align: center; color: var(--faint); font-size: 13px; }
 
 .card { position: relative; min-height: min-content; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; cursor: grab; }
@@ -385,3 +385,15 @@ body.fullscreen .main { grid-template-columns: 0 1fr 360px; }
 
 .st-link { border: 0; background: none; padding: 0 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
 .st-link:hover:not(:empty) { background: var(--hover); color: var(--text); }
+
+/* OpenRouter */
+.or-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.or-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.or-status.ok { color: var(--ok); }
+.or-privacy { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 10px 0 8px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; }
+.or-privacy .icon { color: #f5a524; margin-top: 1px; }
+.or-privacy p { margin: 0; }
+.or-check { min-height: 1.2em; }
+.toast.busy { border-color: var(--accent); }
+.toast.busy::before { content: ''; width: 12px; height: 12px; flex: none; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

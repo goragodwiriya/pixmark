@@ -253,6 +253,11 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 			return nil, err
 		}
 		return a.store.Settings().Favorites, nil
+	case "lib.clearRecent":
+		if err := a.store.ClearRecent(); err != nil {
+			return nil, fail("err.save", err.Error())
+		}
+		return a.store.Settings().Recent, nil
 	case "lib.forgetRecent":
 		if err := a.store.RemoveRecent(p.strings("paths")); err != nil {
 			return nil, err
@@ -323,6 +328,21 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		return a.plugins(), nil
 	case "font.google":
 		return a.googleFont(p.str("family"))
+	case "app.openLink":
+		return nil, a.openLink(p.str("url"))
+
+	case "ai.or.status":
+		return a.orStatus(), nil
+	case "ai.or.save":
+		return a.orSave(p)
+	case "ai.or.check":
+		return a.orCheck()
+	case "ai.or.models":
+		return a.orModels(p.str("kind"))
+	case "ai.or.image":
+		return a.orImage(p)
+	case "ai.or.text":
+		return a.orText(p)
 
 	case "tpl.list":
 		return a.store.Templates(), nil

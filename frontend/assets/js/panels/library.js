@@ -27,6 +27,7 @@ export function initLibrary(root, { open }) {
       <div class="lib-head">
         <button class="icon-btn small" id="libUp" title="${escapeHtml(t('lib.up'))}">${icon('back')}</button>
         <div class="crumbs" id="libCrumbs"></div>
+        <button class="icon-btn small" id="libClear" title="${escapeHtml(t('lib.clear_recent'))}" hidden>${icon('trash')}</button>
         <button class="icon-btn small" id="libRefresh" title="${escapeHtml(t('lib.refresh'))}">${icon('refresh')}</button>
       </div>
       <div class="lib-search">${icon('search')}<input type="search" id="libFilter" placeholder="${escapeHtml(t('lib.filter'))}">
@@ -35,10 +36,11 @@ export function initLibrary(root, { open }) {
     </div>`;
   $('#libFilter').addEventListener('input', (e) => { lib.filter = e.target.value.trim().toLowerCase(); renderGrid(); });
   $('#libRefresh').onclick = () => load();
-  // Card size: small for many files, large to tell pictures apart.
-  const SIZES = { S: '96px', M: '124px', L: '200px' };
+  $('#libClear').onclick = clearRecent;
+  // Card size as columns: three to see many files, one to tell pictures apart.
+  const SIZES = { S: 3, M: 2, L: 1 };
   const setSize = (k) => {
-    lib.root.style.setProperty('--thumb', SIZES[k] || SIZES.M);
+    lib.root.style.setProperty('--lib-cols', SIZES[k] || SIZES.M);
     $('#libSize').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.size === k));
     localStorage.setItem('img-editor.thumb-size', k);
   };
@@ -212,6 +214,7 @@ function renderCrumbs() {
 
 function renderGrid() {
   const grid = $('#libGrid');
+  $('#libClear').hidden = lib.where.kind !== 'recent' || !lib.entries.length;
   const favs = new Set(app.settings.favorites || []);
   const list = lib.entries.filter((e) => !lib.filter || e.name.toLowerCase().includes(lib.filter));
   if (!list.length) {
@@ -240,6 +243,7 @@ function renderGrid() {
       <div class="label">${name}</div>
       ${fav && !showFolder ? `<span class="pin">${icon('star')}</span>` : ''}
       <div class="actions">
+        ${lib.where.kind === 'recent' ? `<button data-forget title="${escapeHtml(t('lib.forget_recent'))}">${icon('close', 'icon-sm')}</button>` : ''}
         <button class="star ${fav ? 'on' : ''}" data-star title="${escapeHtml(t(fav ? 'lib.unstar' : 'lib.star'))}">${icon('star', 'icon-sm')}</button>
         <button data-place title="${escapeHtml(t('lib.place'))}">${icon('layers', 'icon-sm')}</button>
         <button data-open title="${escapeHtml(t('lib.open'))}">${icon('open', 'icon-sm')}</button>
@@ -257,6 +261,7 @@ function wireGrid(grid) {
       return;
     }
     const path = card.dataset.path, mod = Number(card.dataset.mod);
+    if (e.target.closest('[data-forget]')) return forget(path);
     if (e.target.closest('[data-star]')) return star(path);
     if (e.target.closest('[data-place]')) return place(path, mod);
     if (e.target.closest('[data-open]')) return lib.open(path, mod);
@@ -278,6 +283,16 @@ async function star(path) {
     renderSources();
     if (lib.where.kind === 'fav') load({ quiet: true });
     else renderGrid();
+  } catch (err) { toastError(err); }
+}
+
+async function clearRecent() {
+  const n = (app.settings.recent || []).length;
+  if (!n || !(await confirmDialog(t('lib.clear_recent_confirm', { n }), { ok: t('lib.clear_recent'), danger: true }))) return;
+  try {
+    app.settings.recent = await call('lib.clearRecent');
+    load({ quiet: true });
+    toast(t('lib.recent_cleared'), { type: 'ok' });
   } catch (err) { toastError(err); }
 }
 

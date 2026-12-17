@@ -11,7 +11,7 @@ export function icon(name, cls = '') {
 }
 
 /**
- * toast(message, {type: 'ok'|'error', action: {label, run}, ms})
+ * toast(message, {type: 'ok'|'error'|'busy', action: {label, run}, ms}) → element
  */
 export function toast(message, opts = {}) {
   const box = $('#toasts');
@@ -25,7 +25,9 @@ export function toast(message, opts = {}) {
     el.appendChild(b);
   }
   box.appendChild(el);
-  setTimeout(() => el.remove(), opts.ms || (opts.type === 'error' ? 6000 : 3500));
+  // ms: 0 keeps it until the caller removes it (returned element).
+  if (opts.ms !== 0) setTimeout(() => el.remove(), opts.ms || (opts.type === 'error' ? 6000 : 3500));
+  return el;
 }
 
 export function toastError(err) {

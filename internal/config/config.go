@@ -198,7 +198,12 @@ func (s *Store) AddRecent(path string) error {
 	})
 }
 
-// RemoveRecent drops entries from the recent list (files that are gone).
+// ClearRecent empties the recently opened list (the files stay where they are).
+func (s *Store) ClearRecent() error {
+	return s.Update(func(st *Settings) { st.Recent = []string{} })
+}
+
+// RemoveRecent drops entries from the recent list.
 func (s *Store) RemoveRecent(paths []string) error {
 	return s.Update(func(st *Settings) {
 		for _, p := range paths {

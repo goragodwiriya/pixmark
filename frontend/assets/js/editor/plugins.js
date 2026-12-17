@@ -23,7 +23,8 @@ import { defaultDev } from './pixels.js';
 export const pluginEvents = emitter();
 const plugins = new Map();
 
-function register(p) {
+/** Add a tool to the AI panel. Built-in groups (openrouter) use it too. */
+export function registerPlugin(p) {
   if (!p || !p.id || typeof p.run !== 'function') throw new Error('plugin needs id and run()');
   plugins.set(p.id, { name: p.id, description: '', icon: 'plug', ...p });
   pluginEvents.emit('change');
@@ -74,7 +75,7 @@ export async function loadPlugins() {
   // Pixmark.plugin.register(...); Editor is the older name, kept for plugins
   // written before the rename.
   window.Pixmark = window.Pixmark || {};
-  window.Pixmark.plugin = { register };
+  window.Pixmark.plugin = { register: registerPlugin };
   window.Editor = window.Pixmark;
   let names = [];
   try { names = await call('app.plugins'); } catch { return; }

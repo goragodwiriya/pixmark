@@ -18,6 +18,7 @@ import {
 } from './editor/open.js';
 import { previewEvents } from './editor/preview.js';
 import { loadPlugins } from './editor/plugins.js';
+import { initOpenRouter } from './editor/openrouter.js';
 import { initLibrary, linkFolder, refreshLibrary } from './panels/library.js';
 import { initRail, showPanel, currentPanel } from './panels/rail.js';
 import './panels/doc-panels.js';
@@ -412,6 +413,7 @@ async function boot() {
   wireKeyboard();
   wireFileDrop();
   wirePaste();
+  initOpenRouter();
   loadPlugins();
 
   // A file given on the command line, or by a second launch.
