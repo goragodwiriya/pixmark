@@ -50,6 +50,7 @@ export function pluginContext() {
     replaceBase: (canvas, label = 'plugin', { resetLook = false } = {}) => {
       const kx = canvas.width / doc.width, ky = canvas.height / doc.height;
       if (resetLook) doc.dev = defaultDev();
+      if (doc.dpi) doc.dpi *= kx;
       setBase(canvas, canvas.width, canvas.height, (l) => {
         if (kx === 1 && ky === 1) return;
         if (l.type === 'line') { l.x1 *= kx; l.x2 *= kx; l.y1 *= ky; l.y2 *= ky; } else if (l.type !== 'watermark') {

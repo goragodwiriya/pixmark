@@ -126,6 +126,7 @@
         <button class="btn" id="btnOpen" data-i18n-title="top.open_hint"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
         <button class="btn more" id="btnOpenMore" data-i18n-title="top.open_more"><svg class="icon icon-sm"><use href="#i-chevron"/></svg></button>
         <div class="menu" id="openMenu" hidden>
+          <button data-open="design"><svg class="icon"><use href="#i-plus"/></svg><span data-i18n="design.new"></span><kbd>Ctrl+N</kbd></button>
           <button data-open="file"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="open.file"></span><kbd>Ctrl+O</kbd></button>
           <button data-open="url"><svg class="icon"><use href="#i-link"/></svg><span data-i18n="open.url"></span></button>
           <button data-open="scan"><svg class="icon"><use href="#i-scan"/></svg><span data-i18n="open.scan"></span></button>
@@ -135,7 +136,16 @@
           <button data-open="batch"><svg class="icon"><use href="#i-layers"/></svg><span data-i18n="batch.title"></span></button>
         </div>
       </div>
-      <button class="btn primary" id="btnSave" data-i18n-title="top.save_hint" disabled><svg class="icon"><use href="#i-save"/></svg><span data-i18n="top.save"></span></button>
+      <div class="split">
+        <button class="btn primary" id="btnSave" data-i18n-title="top.save_hint" disabled><svg class="icon"><use href="#i-save"/></svg><span data-i18n="top.save"></span></button>
+        <button class="btn primary more" id="btnSaveMore" data-i18n-title="top.save_more" disabled><svg class="icon icon-sm"><use href="#i-chevron"/></svg></button>
+        <div class="menu" id="saveMenu" hidden>
+          <button data-save="image"><svg class="icon"><use href="#i-image"/></svg><span data-i18n="project.save_image"></span></button>
+          <hr>
+          <button data-save="project"><svg class="icon"><use href="#i-save"/></svg><span data-i18n="project.save"></span></button>
+          <button data-save="project-as"><svg class="icon"><use href="#i-file"/></svg><span data-i18n="project.save_as"></span><kbd>Ctrl+Shift+S</kbd></button>
+        </div>
+      </div>
       <button class="btn" id="btnExport" data-i18n-title="top.export_hint" disabled><svg class="icon"><use href="#i-export"/></svg><span data-i18n="top.export"></span></button>
       <button class="btn" id="btnCopy" data-i18n-title="top.copy_hint" disabled><svg class="icon"><use href="#i-copy"/></svg><span data-i18n="top.copy"></span></button>
       <div class="split">
@@ -202,6 +212,7 @@
         <p data-i18n="empty.body"></p>
         <div class="empty-actions">
           <button class="btn primary" id="emptyOpen"><svg class="icon"><use href="#i-open"/></svg><span data-i18n="top.open"></span></button>
+          <button class="btn" id="emptyDesign"><svg class="icon"><use href="#i-plus"/></svg><span data-i18n="design.new"></span></button>
           <button class="btn" id="emptyLink"><svg class="icon"><use href="#i-folder"/></svg><span data-i18n="lib.link"></span></button>
         </div>
         <div class="empty-actions small">
@@ -231,6 +242,6 @@
 <div id="dragGhost" class="drag-ghost" hidden></div>
 <div id="toasts" class="toasts"></div>
 <div id="modalRoot"></div>
-<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="fileInput" accept="image/*,.pixmark" hidden>
 </body>
 </html>

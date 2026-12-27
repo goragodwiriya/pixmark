@@ -71,7 +71,7 @@ export async function placeImage(src, { at = null, version = 0, name = '' } = {}
   const p = at || view.visibleCentre();
   const jpeg = /\.(jpe?g)$/i.test(src) || /^data:image\/jpeg/.test(src);
   return addLayer({
-    type: 'image', src, v: version, name: name || (src.startsWith('data:') ? t('layer.pasted') : basename(src)),
+    type: 'image', src, v: version, name: name || (/^(data|blob):/.test(src) ? t('layer.pasted') : basename(src)),
     cx: p.x, cy: p.y, w: nw * k, h: nh * k, rot: 0,
     opacity: 1, blend: jpeg ? 'multiply' : 'normal', flipX: false, flipY: false,
     natW: nw, natH: nh, radius: 0, border: 0, borderColor: '#ffffff',
@@ -169,6 +169,7 @@ export function resizeBase(w, h) {
     x.drawImage(doc.base, 0, 0, w, h);
     return out;
   })();
+  if (doc.dpi) doc.dpi *= kx; // more pixels, the same size on paper
   setBase(c, w, h, scaleLayers(kx, ky), 'resize');
 }
 

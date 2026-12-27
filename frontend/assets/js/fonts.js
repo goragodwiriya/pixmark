@@ -94,6 +94,19 @@ export function loadGoogleFont(family) {
   return job;
 }
 
+/** Make the fonts of an opened work file usable; resolves with those that are not to be had. */
+export async function needFonts(families) {
+  const missing = [];
+  await Promise.all(families.map(async (f) => {
+    if (BUNDLED.some((b) => b.family === f) || installed(f)) return;
+    if (GOOGLE_FONTS.includes(f)) {
+      try { await loadGoogleFont(f); return; } catch { /* offline */ }
+    }
+    missing.push(f);
+  }));
+  return missing;
+}
+
 const USED_KEY = 'img-editor.google-fonts';
 
 function remember(family) {

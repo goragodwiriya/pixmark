@@ -8,8 +8,9 @@
 import { app, call, isDesktop } from '../api.js';
 import { t } from '../i18n.js';
 import { $, $$, modal, toast, toastError } from '../ui.js';
-import { escapeHtml, splitExt, dirname, joinPath, blobToBase64, canvasToBlob, basename } from '../util.js';
-import { doc, markSaved } from '../editor/doc.js';
+import { escapeHtml, splitExt, dirname, joinPath, blobToBase64, base64ToBlob, canvasToBlob, basename, download } from '../util.js';
+import { doc, docFile, markSaved } from '../editor/doc.js';
+import { realSheet } from '../editor/design.js';
 import { renderPicture } from '../editor/preview.js';
 import { isEditing, commitEdit } from '../editor/text-edit.js';
 import { refreshLibrary } from '../panels/library.js';
@@ -19,15 +20,20 @@ export const EXT = { jpg: '.jpg', png: '.png', webp: '.webp', avif: '.avif', pdf
 const LOSSY = new Set(['jpg', 'webp', 'avif', 'pdf']);
 const OPAQUE = new Set(['jpg', 'pdf']);
 
+const storedPrefs = () => ({
+  format: 'jpg', quality: 92, suffix: '-signed', pdfPage: 'a4-card', next: true, scale: 100, background: '#ffffff',
+  ...(app.settings.export || {}),
+});
+
+/** The last choices. A design is not a signed copy: its own name, and a PDF of its real size. */
 export function exportPrefs() {
-  return {
-    format: 'jpg', quality: 92, suffix: '-signed', pdfPage: 'a4-card', next: true, scale: 100, background: '#ffffff',
-    ...(app.settings.export || {}),
-  };
+  return { ...storedPrefs(), ...(doc.dpi ? { suffix: '', pdfPage: 'real' } : {}) };
 }
 
 export function rememberPrefs(prefs) {
-  app.settings.export = { ...exportPrefs(), ...prefs };
+  const keep = { ...prefs };
+  if (doc.dpi) { delete keep.suffix; delete keep.pdfPage; }
+  app.settings.export = { ...storedPrefs(), ...keep };
   call('app.exportPrefs', { export: app.settings.export }).catch(() => {});
 }
 
@@ -46,24 +52,8 @@ export async function finishedCanvas(format, scale = 100, background = '#ffffff'
 export function suggestedPath(prefs, format, name = doc.name) {
   const [stem] = splitExt(name || 'image');
   const file = prefs.fileName ? `${String(prefs.fileName).replace(/\.(jpe?g|png|webp|avif|pdf)$/i, '')}${EXT[format]}` : `${stem}${prefs.suffix || ''}${EXT[format]}`;
-  const dir = prefs.dir || (doc.path ? dirname(doc.path) : app.home);
+  const dir = prefs.dir || (docFile() ? dirname(docFile()) : app.home);
   return joinPath(dir, file, app.sep);
-}
-
-function download(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
-
-function b64ToBlob(b64, type) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type });
 }
 
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', pdf: 'application/pdf' };
@@ -81,7 +71,7 @@ export async function writeCanvas(canvas, opts) {
     let out = blob;
     if (format !== 'jpg' && format !== 'png') {
       const b64 = await call('file.encode', { data: await blobToBase64(blob), format, quality, pdfPage, sheet });
-      out = b64ToBlob(b64, MIME[format]);
+      out = base64ToBlob(b64, MIME[format]);
     }
     download(out, basename(path));
     return { path: basename(path), downloaded: true };
@@ -101,10 +91,12 @@ export async function exportPicture(opts = {}) {
   const snapshot = doc.history[doc.index];
   const canvas = await finishedCanvas(prefs.format, prefs.scale, prefs.background);
   if (doc.history[doc.index] !== snapshot) throw new Error(t('err.export_changed'));
-  const dest = prefs.dest || (doc.path && prefs.next !== false ? 'next' : 'choose');
-  const res = await writeCanvas(canvas, { ...prefs, dest, path: suggestedPath(prefs, prefs.format) });
+  const dest = prefs.dest || (docFile() && prefs.next !== false ? 'next' : 'choose');
+  const sheet = prefs.pdfPage === 'real' && doc.dpi ? realSheet(doc.width, doc.height, doc.dpi) : undefined;
+  const res = await writeCanvas(canvas, { ...prefs, sheet, dest, path: suggestedPath(prefs, prefs.format) });
   if (!res) return null;
-  if (doc.history[doc.index] === snapshot) markSaved();
+  // A design is saved when its work file is; a JPEG of it cannot be edited again.
+  if (!doc.isProject && doc.history[doc.index] === snapshot) markSaved();
   refreshLibrary();
   if (res.downloaded) toast(t('save.downloaded', { name: res.path }), { type: 'ok' });
   else {
@@ -116,11 +108,11 @@ export async function exportPicture(opts = {}) {
   return res;
 }
 
-/** Ctrl+S: a short dialog with the choices that matter most. */
+/** Save as a picture: a short dialog with the choices that matter most (Ctrl+S on a picture). */
 export async function saveDialog() {
   if (!doc.open) return;
   const prefs = exportPrefs();
-  const canNext = !!doc.path;
+  const canNext = !!docFile();
   let dest = canNext && prefs.next !== false ? 'next' : 'choose';
   let format = prefs.format;
 
@@ -131,6 +123,7 @@ export async function saveDialog() {
       <input class="grow" type="range" min="10" max="100" id="sQuality" value="${prefs.quality}"><span class="unit" id="sQualityOut">${prefs.quality}</span></div>
     <div class="row" id="sPdfRow"><span class="lbl">${escapeHtml(t('save.page'))}</span>
       <select class="grow" id="sPdf">
+        ${doc.dpi ? `<option value="real">${escapeHtml(t('save.page_real'))}</option>` : ''}
         <option value="a4-card">${escapeHtml(t('save.page_card'))}</option>
         <option value="a4">${escapeHtml(t('save.page_a4'))}</option>
         <option value="image">${escapeHtml(t('save.page_image'))}</option>
@@ -238,9 +231,9 @@ export async function saveSlices({ cols, rows, format = 'png', quality = 92, sca
   const canvas = await finishedCanvas(format, scale, background);
   const [stem] = splitExt(doc.name || 'image');
   let dir;
-  if (app.mode === 'serve' && !doc.path) throw new Error(t('err.need_path'));
-  if (doc.path) {
-    dir = (await call('file.mkdir', { path: joinPath(dirname(doc.path), `${stem}-tiles`, app.sep), unique: true })).path;
+  if (app.mode === 'serve' && !docFile()) throw new Error(t('err.need_path'));
+  if (docFile()) {
+    dir = (await call('file.mkdir', { path: joinPath(dirname(docFile()), `${stem}-tiles`, app.sep), unique: true })).path;
   } else {
     const picked = await call('dlg.folder', { title: t('slice.choose') });
     if (!picked || picked.cancelled) return null;

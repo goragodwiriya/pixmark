@@ -5,7 +5,7 @@ import { app, call } from '../api.js';
 import { t } from '../i18n.js';
 import { icon, toast, toastError } from '../ui.js';
 import { escapeHtml, formatBytes, debounce, splitExt } from '../util.js';
-import { doc, events } from '../editor/doc.js';
+import { doc, docFile, events } from '../editor/doc.js';
 import { view } from '../editor/view.js';
 import { formHtml, bindForm } from '../ui/form.js';
 import {
@@ -20,7 +20,7 @@ function resetName() {
   Object.assign(state, exportPrefs());
   const [stem] = splitExt(doc.name || 'image');
   state.name = `${stem}${state.suffix || ''}`;
-  state.dest = doc.path && state.next !== false ? 'next' : 'choose';
+  state.dest = docFile() && state.next !== false ? 'next' : 'choose';
 }
 
 const lossy = () => ['jpg', 'webp', 'avif', 'pdf'].includes(state.format);
@@ -58,7 +58,8 @@ export function exportPanel(el) {
         { type: 'raw', html: '<p class="hint" data-px></p>' },
         { type: 'slider', key: 'quality', label: 'save.quality', min: 10, max: 100, def: 92, when: lossy },
         { type: 'color', key: 'background', label: 'export.background', swatches: false, when: () => state.format === 'jpg' || state.format === 'pdf' },
-        { type: 'select', key: 'pdfPage', label: 'save.page', options: [['a4-card', 'save.page_card'], ['a4', 'save.page_a4'], ['image', 'save.page_image']], when: () => state.format === 'pdf' },
+        { type: 'select', key: 'pdfPage', label: 'save.page', options: [['a4-card', 'save.page_card'], ['a4', 'save.page_a4'], ['image', 'save.page_image']], when: () => state.format === 'pdf' && !doc.dpi },
+        { type: 'select', key: 'pdfPage', label: 'save.page', options: [['real', 'save.page_real'], ['a4', 'save.page_a4']], when: () => state.format === 'pdf' && !!doc.dpi },
         { type: 'raw', html: `<div class="estimate"><span>${escapeHtml(t('export.estimate'))}</span><b data-estimate>—</b></div>` },
         { type: 'seg', key: 'dest', wide: true, options: [['next', 'export.next'], ['choose', app.mode === 'serve' ? 'save.download' : 'save.choose']] },
         { type: 'raw', html: '<p class="hint path-hint" data-path></p>' },
@@ -126,7 +127,7 @@ export function exportPanel(el) {
   const info = () => {
     const w = Math.round(doc.width * state.scale / 100), h = Math.round(doc.height * state.scale / 100);
     el.querySelector('[data-px]').textContent = doc.open ? `${w} × ${h} px` : '';
-    el.querySelector('[data-path]').textContent = doc.open && state.dest === 'next' && doc.path
+    el.querySelector('[data-path]').textContent = doc.open && state.dest === 'next' && docFile()
       ? suggestedPath({ ...state, fileName: state.name }, state.format) : '';
     el.querySelectorAll('[data-act]').forEach((b) => { if (b.dataset.act !== 'batch') b.disabled = !doc.open; });
   };

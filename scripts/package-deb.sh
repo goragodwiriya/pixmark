@@ -26,6 +26,7 @@ for size in 16 22 24 32 48 64 128 256 512; do
     install -Dm644 "$here/packaging/icons/$size.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/pixmark.png"
 done
 install -Dm644 "$here/frontend/assets/icons/app-icon.svg" "$root/usr/share/icons/hicolor/scalable/apps/pixmark.svg"
+install -Dm644 "$here/packaging/pixmark-mime.xml" "$root/usr/share/mime/packages/pixmark.xml"
 install -d "$root/usr/share/metainfo" "$root/usr/share/man/man1" "$doc"
 sed -e "s/@VERSION@/$version/g" -e "s/@DATE@/$(date +%F)/g" "$here/packaging/pixmark.metainfo.xml" \
     > "$root/usr/share/metainfo/io.github.goragodwiriya.pixmark.metainfo.xml"
@@ -64,7 +65,8 @@ Description: sign, stamp and edit pictures from your own folders
  Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
  pictures. It crops, turns and resizes them, adjusts light and colour,
  applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF,
- one file at a time or many at once.
+ one file at a time or many at once. Cards and posters can be designed on
+ an empty page and kept as .pixmark work files, layers and all.
  .
  Pixmark opens originals in their own folders and caches thumbnails locally.
 CONTROL

@@ -5,7 +5,7 @@
 import { app, call } from '../api.js';
 import { t } from '../i18n.js';
 import { icon, toast, toastError, promptDialog } from '../ui.js';
-import { escapeHtml, formatBytes, debounce, splitExt } from '../util.js';
+import { escapeHtml, formatBytes, debounce, splitExt, basename } from '../util.js';
 import {
   doc, events, select, selected, commit, removeLayer, reorderLayer, undo, redo, canUndo, canRedo,
   resetAll, jumpTo, clearHistory, getLayer,
@@ -13,6 +13,7 @@ import {
 import { registerPanel, showPanel } from './rail.js';
 import { view } from '../editor/view.js';
 import { flattenAll, smartCopyCanvas } from '../editor/actions.js';
+import { mmOf } from '../editor/design.js';
 import { renderPicture } from '../editor/preview.js';
 import { openCanvas } from '../editor/open.js';
 import { initTemplates } from './templates.js';
@@ -65,7 +66,7 @@ registerPanel({
         <div class="keys">${[
           ['V', 'tool.select'], ['T', 'tool.text'], ['U', 'tool.shape'], ['A', 'tool.line'], ['N', 'tool.note'],
           ['B', 'tool.draw'], ['E', 'tool.erase'], ['I', 'tool.picker'], ['C', 'tool.crop'],
-          ['Ctrl+P', 'keys.print'], ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Del', 'props.delete'],
+          ['Ctrl+N', 'design.title'], ['Ctrl+Shift+S', 'project.save_as'], ['Ctrl+P', 'keys.print'], ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Del', 'props.delete'],
           ['+ − 0 1', 'keys.zoom'], ['G R M', 'keys.aids'], ['\\', 'keys.compare'],
         ].map(([k, l]) => `<kbd>${escapeHtml(k)}</kbd><span>${escapeHtml(t(l))}</span>`).join('')}</div>
       </div>`;
@@ -239,17 +240,20 @@ registerPanel({
   id: 'info', icon: 'info', title: 'panel.info', short: 'panel.info_short', group: 'out',
   build(el) {
     let shownFor = null;
+    const shownKey = () => `${doc.path}|${doc.project}|${doc.baseId}`;
     const render = async () => {
-      shownFor = `${doc.path}|${doc.baseId}`;
+      shownFor = shownKey();
       if (!doc.open) {
         el.innerHTML = `<div class="panel"><h3>${icon('info')}${escapeHtml(t('panel.info'))}</h3><p class="hint">${escapeHtml(t('props.nothing_open'))}</p></div>`;
         return;
       }
       const mp = (doc.width * doc.height) / 1e6;
       const rows = [
-        ['props.file', doc.path ? `<span class="path-link" data-reveal="${escapeHtml(doc.path)}" title="${escapeHtml(doc.path)}">${escapeHtml(doc.name)}</span>` : escapeHtml(doc.name || t('props.unsaved'))],
+        ...(doc.project && !doc.path ? [] : [['props.file', doc.path ? `<span class="path-link" data-reveal="${escapeHtml(doc.path)}" title="${escapeHtml(doc.path)}">${escapeHtml(basename(doc.path))}</span>` : escapeHtml(doc.name || t('props.unsaved'))]]),
+        ...(doc.project ? [[doc.path ? 'info.project' : 'props.file', `<span class="path-link" data-reveal="${escapeHtml(doc.project)}" title="${escapeHtml(doc.project)}">${escapeHtml(basename(doc.project))}</span>`]] : []),
         ['info.format', escapeHtml((doc.type || '?').toUpperCase())],
         ['info.pixels', `${doc.width} × ${doc.height}`],
+        ...(doc.dpi ? [['info.real_size', `${mmOf(doc.width, doc.dpi).toFixed(1)} × ${mmOf(doc.height, doc.dpi).toFixed(1)} mm · ${Math.round(doc.dpi)} dpi`]] : []),
         ['info.mp', `${mp.toFixed(mp < 10 ? 2 : 1)} MP`],
       ];
       el.innerHTML = `<div class="panel"><h3>${icon('info')}${escapeHtml(t('panel.info'))}</h3>
@@ -285,7 +289,7 @@ registerPanel({
       const { exportPicture } = await import('../dialogs/save.js');
       exportPicture({ format: (doc.type === 'png' ? 'png' : 'jpg'), suffix: '-clean', quality: 95, dest: 'next' }).catch(toastError);
     });
-    return () => { if (shownFor !== `${doc.path}|${doc.baseId}`) render(); };
+    return () => { if (shownFor !== shownKey()) render(); };
   },
 });
 

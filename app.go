@@ -304,12 +304,12 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		return true, reveal(p.str("path"), false)
 
 	case "file.pick":
-		return a.pickFiles(p.str("title"), p.bool("multiple"))
+		return a.pickFiles(p.str("title"), p.bool("multiple"), p.bool("projects"))
 	case "file.allow":
 		paths := p.strings("paths")
 		out := []library.Entry{}
 		for _, path := range paths {
-			if !filepath.IsAbs(path) || !library.IsImage(path) {
+			if !filepath.IsAbs(path) || !canOpen(path) {
 				continue
 			}
 			if e, err := library.Stat(path); err == nil && !e.Dir {
@@ -331,6 +331,10 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		return e, nil
 	case "file.save":
 		return a.save(p)
+	case "project.save":
+		return a.saveProject(p)
+	case "project.open":
+		return a.openProject(p)
 	case "clip.copy":
 		data, err := base64.StdEncoding.DecodeString(p.str("data"))
 		if err != nil {
@@ -542,17 +546,11 @@ func (a *App) watchLoop(w *fsnotify.Watcher) {
 	}
 }
 
-func (a *App) pickFiles(title string, multiple bool) (any, error) {
+func (a *App) pickFiles(title string, multiple, projects bool) (any, error) {
 	if !a.gui {
 		return nil, fail("err.need_path")
 	}
-	opts := runtime.OpenDialogOptions{
-		Title: title,
-		Filters: []runtime.FileFilter{{
-			DisplayName: "Images (*.jpg, *.png, *.webp, *.avif, *.gif, *.bmp)",
-			Pattern:     "*.jpg;*.jpeg;*.png;*.webp;*.avif;*.gif;*.bmp;*.JPG;*.JPEG;*.PNG;*.WEBP;*.AVIF",
-		}},
-	}
+	opts := runtime.OpenDialogOptions{Title: title, Filters: openFilters(projects)}
 	var files []string
 	if multiple {
 		var err error
@@ -570,7 +568,7 @@ func (a *App) pickFiles(title string, multiple bool) (any, error) {
 	}
 	out := []string{}
 	for _, f := range files {
-		if library.IsImage(f) {
+		if library.IsImage(f) || (projects && canOpen(f)) {
 			a.allow(f)
 			out = append(out, f)
 		}
@@ -635,17 +633,7 @@ func (a *App) save(p args) (any, error) {
 				return nil, fail("err.need_path")
 			}
 		} else {
-			dir, name := filepath.Dir(path), filepath.Base(path)
-			if path == "" || !dirExists(dir) {
-				dir, _ = os.UserHomeDir()
-				if name == "" || name == "." {
-					name = "image" + ext
-				}
-			}
-			chosen, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-				DefaultDirectory: dir, DefaultFilename: name, CanCreateDirectories: true,
-				Filters: []runtime.FileFilter{{DisplayName: strings.ToUpper(format), Pattern: "*" + ext}},
-			})
+			chosen, err := a.askSavePath(path, "image"+ext, strings.ToUpper(format), ext)
 			if err != nil {
 				return nil, err
 			}

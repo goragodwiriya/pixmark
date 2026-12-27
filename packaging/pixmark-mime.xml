@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pixmark">
+    <comment>Pixmark work file</comment>
+    <comment xml:lang="th">ไฟล์งาน Pixmark</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="pixmark"/>
+    <glob pattern="*.pixmark" weight="60"/>
+  </mime-type>
+</mime-info>

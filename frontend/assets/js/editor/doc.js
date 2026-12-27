@@ -26,6 +26,9 @@ export const doc = {
   name: '',
   mod: 0,
   type: '',      // file type of the original (jpg, png...)
+  project: '',   // the work file (.pixmark) this is saved in
+  isProject: false, // a design or work file: saving means the work file
+  dpi: 0,        // pixels to the inch when it has a real size, else 0
   base: null,    // HTMLImageElement or HTMLCanvasElement
   baseId: 0,     // changes whenever base does (cache key)
   width: 0,
@@ -47,14 +50,17 @@ function snapshot(label) {
   return {
     label, time: Date.now(),
     layers: clone(doc.layers), dev: clone(doc.dev),
-    base: doc.base, baseId: doc.baseId, width: doc.width, height: doc.height,
+    base: doc.base, baseId: doc.baseId, width: doc.width, height: doc.height, dpi: doc.dpi,
   };
 }
 
-export function openDoc({ base, width, height, path = '', name = '', mod = 0, type = '' }) {
+export function openDoc({
+  base, width, height, path = '', name = '', mod = 0, type = '',
+  project = '', isProject = false, dpi = 0, dev = defaultDev(), layers = [],
+}) {
   Object.assign(doc, {
     open: true, base, baseId: ++baseSeq, width, height, path, name, mod, type,
-    dev: defaultDev(), layers: [], selectedId: null, editingId: null,
+    project, isProject, dpi, dev, layers, selectedId: null, editingId: null,
   });
   doc.history = [snapshot('open')];
   doc.index = 0;
@@ -69,7 +75,7 @@ export function openDoc({ base, width, height, path = '', name = '', mod = 0, ty
 /** Forget the picture (after "close"). */
 export function closeDoc() {
   Object.assign(doc, {
-    open: false, path: '', name: '', base: null, width: 0, height: 0,
+    open: false, path: '', name: '', project: '', isProject: false, dpi: 0, base: null, width: 0, height: 0,
     dev: defaultDev(), layers: [], selectedId: null, editingId: null, history: [], index: -1, savedIndex: -1,
   });
   events.emit('open');
@@ -77,6 +83,9 @@ export function closeDoc() {
   events.emit('history');
   events.emit('change');
 }
+
+/** The file on disk the open picture belongs to: exports go beside it. */
+export const docFile = () => doc.path || doc.project;
 
 export const getLayer = (id) => doc.layers.find((l) => l.id === id) || null;
 export const selected = () => getLayer(doc.selectedId);
@@ -196,6 +205,7 @@ function restore(i) {
   doc.baseId = s.baseId;
   doc.width = s.width;
   doc.height = s.height;
+  doc.dpi = s.dpi;
   doc.index = i;
   if (!getLayer(doc.selectedId)) doc.selectedId = null;
   events.emit('restore', { baseChanged });
@@ -222,6 +232,7 @@ export function resetAll() {
   doc.baseId = first.baseId;
   doc.width = first.width;
   doc.height = first.height;
+  doc.dpi = first.dpi;
   doc.selectedId = null;
   commit('reset');
   events.emit('restore', { baseChanged });

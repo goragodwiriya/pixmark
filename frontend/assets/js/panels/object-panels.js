@@ -199,7 +199,7 @@ function syncImageInfo(el) {
   const box = el?.querySelector('[data-image-info]');
   const l = selected();
   if (!box || !l || l.type !== 'image') return;
-  const name = l.src.startsWith('data:') ? escapeHtml(l.name || t('layer.pasted')) : `<span class="path-link" data-reveal="${escapeHtml(l.src)}" title="${escapeHtml(l.src)}">${escapeHtml(l.name)}</span>`;
+  const name = /^(data|blob):/.test(l.src) ? escapeHtml(l.name || t('layer.pasted')) : `<span class="path-link" data-reveal="${escapeHtml(l.src)}" title="${escapeHtml(l.src)}">${escapeHtml(l.name)}</span>`;
   box.innerHTML = `<span>${escapeHtml(t('props.file'))}</span><span>${name}</span><span>${escapeHtml(t('info.pixels'))}</span><span>${l.natW || '?'} × ${l.natH || '?'}</span>`;
 }
 events.on('select', () => syncImageInfo(document.querySelector('[data-page="image"]')));

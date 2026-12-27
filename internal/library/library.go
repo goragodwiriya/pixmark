@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/goragodwiriya/pixmark/internal/project"
 )
 
 // Entry is one row of a folder listing.
@@ -38,7 +40,7 @@ func ContentType(name string) string {
 // IsImage reports whether a file name is an image this app opens.
 func IsImage(name string) bool { return ContentType(name) != "" }
 
-// List returns the sub-folders and images of dir: folders first, then images,
+// List returns the sub-folders, images and work files of dir: folders first, then files,
 // each sorted by name. Hidden entries (a leading dot) are skipped.
 func List(dir string) ([]Entry, error) {
 	items, err := os.ReadDir(dir)
@@ -68,7 +70,7 @@ func List(dir string) ([]Entry, error) {
 		switch {
 		case info.IsDir():
 			dirs = append(dirs, Entry{Name: name, Path: full, Dir: true, Mod: info.ModTime().UnixMilli()})
-		case IsImage(name):
+		case IsImage(name) || project.Is(name):
 			images = append(images, Entry{Name: name, Path: full, Size: info.Size(), Mod: info.ModTime().UnixMilli()})
 		}
 	}

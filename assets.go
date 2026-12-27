@@ -158,7 +158,7 @@ func (a *App) serveFile(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Query().Get("path")
-	if library.ContentType(path) == "" || !a.canRead(path) {
+	if !canOpen(path) || !a.canRead(path) {
 		http.Error(w, "not allowed", http.StatusForbidden)
 		return
 	}

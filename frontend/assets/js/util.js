@@ -74,6 +74,26 @@ export function fillTokens(text) {
     .replace(/\{(date_num|วันที่เลข)\}/g, () => thaiDate('num'));
 }
 
+/** Whether a file name is a work file's (.pixmark). */
+export const isProjectFile = (name) => /\.pixmark$/i.test(String(name || ''));
+
+export function base64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+/** Hand a file to the browser's downloads (--serve mode). */
+export function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
 /** Blob → base64 without the data: prefix. */
 export function blobToBase64(blob) {
   return new Promise((resolve, reject) => {

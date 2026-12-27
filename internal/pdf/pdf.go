@@ -100,7 +100,8 @@ func FromJPEGSheet(data []byte, s Sheet) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.W < 20 || s.H < 20 || s.W > 2000 || s.H > 2000 {
+	// 5080 mm is 14400 points, the largest page a PDF may have.
+	if !(s.W >= 1 && s.H >= 1 && s.W <= 5080 && s.H <= 5080) {
 		return nil, errors.New("pdf: bad paper size")
 	}
 	if len(s.Items) == 0 || len(s.Items) > 500 || len(s.Lines) > 5000 {

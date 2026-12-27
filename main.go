@@ -19,7 +19,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
 	"github.com/goragodwiriya/pixmark/internal/config"
-	"github.com/goragodwiriya/pixmark/internal/library"
 )
 
 // Version is stamped at build time (-ldflags "-X main.Version=...").
@@ -58,7 +57,7 @@ func parseLaunch(args []string, cwd string) (launchOptions, error) {
 		if err != nil {
 			return launch, err
 		}
-		if info, err := os.Stat(path); err != nil || info.IsDir() || !library.IsImage(path) {
+		if info, err := os.Stat(path); err != nil || info.IsDir() || !canOpen(path) {
 			return launch, fmt.Errorf("%q is not an image this app opens", path)
 		}
 		launch.file = path

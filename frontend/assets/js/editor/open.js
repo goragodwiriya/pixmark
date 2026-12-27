@@ -5,12 +5,13 @@
 import { app, call, isDesktop } from '../api.js';
 import { t } from '../i18n.js';
 import { $, modal, toast, toastError, confirmDialog } from '../ui.js';
-import { basename, blobToDataURL, escapeHtml } from '../util.js';
+import { basename, base64ToBlob, blobToBase64, blobToDataURL, escapeHtml, isProjectFile } from '../util.js';
 import { doc, openDoc, isDirty } from './doc.js';
 import { loadImage } from './images.js';
 import { placeImage } from './actions.js';
 import { view } from './view.js';
 import { isEditing, commitEdit } from './text-edit.js';
+import { loadProject } from './project.js';
 import { refreshLibrary } from '../panels/library.js';
 
 export async function confirmDiscard() {
@@ -21,10 +22,15 @@ export async function confirmDiscard() {
 
 const typeOf = (name) => (String(name).match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase().replace('jpeg', 'jpg');
 
-/** Open a file as the base picture. */
+/** Open a file as the base picture, or a work file. */
 export async function openPath(path, version = 0, { force = false } = {}) {
   if (!force && !(await confirmDiscard())) return;
   try {
+    if (isProjectFile(path)) {
+      await loadProject({ path, name: basename(path) });
+      refreshLibrary();
+      return;
+    }
     const entry = await call('file.opened', { path });
     const img = await loadImage(path, entry.mod || version);
     openDoc({ base: img, width: img.naturalWidth, height: img.naturalHeight, path, name: basename(path), mod: entry.mod, type: typeOf(path) });
@@ -32,10 +38,11 @@ export async function openPath(path, version = 0, { force = false } = {}) {
   } catch (err) { toastError(err); }
 }
 
-/** Open a picture that has no file (pasted, downloaded, picked in the browser). */
+/** Open a picture (or work file) that has no path: pasted, downloaded, picked in the browser. */
 export async function openBlob(blob, name, { force = false } = {}) {
   if (!force && !(await confirmDiscard())) return;
   try {
+    if (isProjectFile(name)) return await loadProject({ data: await blobToBase64(blob), name });
     const url = await blobToDataURL(blob);
     const img = await loadImage(url);
     const type = (blob.type || '').split('/')[1]?.replace('jpeg', 'jpg') || typeOf(name || '');
@@ -53,10 +60,11 @@ export async function openDialog() {
   if (app.mode === 'serve') {
     const input = $('#fileInput');
     delete input.dataset.place;
+    input.accept = 'image/*,.pixmark';
     return input.click();
   }
   try {
-    const [path] = await call('file.pick', { title: t('top.open') });
+    const [path] = await call('file.pick', { title: t('top.open'), projects: true });
     if (path) openPath(path);
   } catch (err) { toastError(err); }
 }
@@ -72,6 +80,7 @@ export async function pickImages({ single = false, returnOnly = false } = {}) {
     return new Promise((resolve) => {
       input.dataset.place = returnOnly ? 'return' : '1';
       input.multiple = !single;
+      input.accept = 'image/*';
       const done = async () => {
         input.removeEventListener('change', done, true);
         const files = [...input.files];
@@ -104,13 +113,6 @@ export async function pickImages({ single = false, returnOnly = false } = {}) {
 }
 
 // ── from the web ───────────────────────────────────────────────────────────
-
-function base64ToBlob(b64, type) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type });
-}
 
 export async function openUrl() {
   let input;

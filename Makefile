@@ -59,6 +59,8 @@ install-user: build
 		install -Dm644 packaging/icons/$$s.png $(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps/$(BIN).png; \
 	done
 	install -Dm644 frontend/assets/icons/app-icon.svg $(PREFIX)/share/icons/hicolor/scalable/apps/$(BIN).svg
+	install -Dm644 packaging/pixmark-mime.xml $(PREFIX)/share/mime/packages/pixmark.xml
+	-update-mime-database $(PREFIX)/share/mime 2>/dev/null
 	mkdir -p $(PREFIX)/share/applications
 	sed -e 's|^Exec=$(BIN)|Exec=$(PREFIX)/bin/$(BIN)|' \
 		packaging/$(BIN).desktop > $(PREFIX)/share/applications/$(BIN).desktop
@@ -67,7 +69,8 @@ install-user: build
 
 uninstall-user:
 	rm -f $(PREFIX)/bin/$(BIN) $(PREFIX)/share/applications/$(BIN).desktop \
-		$(PREFIX)/share/icons/hicolor/scalable/apps/$(BIN).svg
+		$(PREFIX)/share/icons/hicolor/scalable/apps/$(BIN).svg $(PREFIX)/share/mime/packages/pixmark.xml
+	-update-mime-database $(PREFIX)/share/mime 2>/dev/null
 	for s in $(ICON_SIZES); do rm -f $(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps/$(BIN).png; done
 
 clean:

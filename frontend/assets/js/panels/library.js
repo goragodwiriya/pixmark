@@ -5,7 +5,7 @@
 import { app, call, thumbUrl, onEvent } from '../api.js';
 import { t } from '../i18n.js';
 import { $, icon, toast, toastError, promptDialog, confirmDialog, modal } from '../ui.js';
-import { escapeHtml, basename, dirname, formatBytes } from '../util.js';
+import { escapeHtml, basename, dirname, formatBytes, isProjectFile } from '../util.js';
 import { doc } from '../editor/doc.js';
 import { view } from '../editor/view.js';
 import { placeImage } from '../editor/actions.js';
@@ -399,9 +399,11 @@ function renderGrid() {
     }
     const fav = favs.has(e.path);
     const tags = tagsOf(e.path);
+    const work = isProjectFile(e.name);
     const title = showFolder ? `${e.name}\n${dirname(e.path)}` : e.name;
     return `<div class="card" data-path="${path}" data-mod="${e.mod || 0}" title="${escapeHtml(title)}">
       <div class="thumb"><img loading="lazy" decoding="async" src="${thumbUrl(e.path, e.mod)}" alt=""></div>
+      ${work ? `<span class="badge">${escapeHtml(t('lib.work_file'))}</span>` : ''}
       <div class="label">${name}</div>
       ${tags.length ? `<div class="tags">${tags.map((x) => `<button class="tag-chip" data-tag-chip="${escapeHtml(x)}" title="#${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
       ${fav && !showFolder ? `<span class="pin">${icon('star')}</span>` : ''}
@@ -409,8 +411,8 @@ function renderGrid() {
         ${lib.where.kind === 'recent' ? `<button data-forget title="${escapeHtml(t('lib.forget_recent'))}">${icon('close', 'icon-sm')}</button>` : ''}
         <button data-tags title="${escapeHtml(t('lib.edit_tags'))}">${icon('tag', 'icon-sm')}</button>
         <button class="star ${fav ? 'on' : ''}" data-star title="${escapeHtml(t(fav ? 'lib.unstar' : 'lib.star'))}">${icon('star', 'icon-sm')}</button>
-        <button data-place title="${escapeHtml(t('lib.place'))}">${icon('layers', 'icon-sm')}</button>
-        <button data-open title="${escapeHtml(t('lib.open'))}">${icon('open', 'icon-sm')}</button>
+        ${work ? '' : `<button data-place title="${escapeHtml(t('lib.place'))}">${icon('layers', 'icon-sm')}</button>`}
+        <button data-open title="${escapeHtml(t(work ? 'lib.open_work' : 'lib.open'))}">${icon('open', 'icon-sm')}</button>
       </div></div>`;
   }).join('');
 }
@@ -474,6 +476,7 @@ async function forget(path) {
 
 async function place(path, mod, at = null) {
   if (!doc.open) return lib.open(path, mod);
+  if (isProjectFile(path)) return toast(t('lib.work_not_layer'), { type: 'error' });
   try {
     // From the full-screen library: show the picture first, so the new layer
     // lands in the middle of what is on screen.

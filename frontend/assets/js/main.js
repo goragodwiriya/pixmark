@@ -3,7 +3,7 @@
 import { app, call, loadState, isDesktop, onEvent } from './api.js';
 import { t, translate, lang } from './i18n.js';
 import { $, $$, toast, toastError, modal } from './ui.js';
-import { blobToDataURL, escapeHtml } from './util.js';
+import { blobToDataURL, escapeHtml, isProjectFile } from './util.js';
 import { loadFonts, loadUsedGoogleFonts, setFontGroupLabels } from './fonts.js';
 import {
   doc, events, isDirty, undo, redo, canUndo, canRedo, selected, removeLayer, duplicateLayer, moveLayer, select, commit,
@@ -16,6 +16,7 @@ import { addText, addDate, placeImage, rotateBase, applyCrop, smartCopyCanvas } 
 import {
   openPath, openBlob, openDialog, pickImages, openUrl, pastePicture, pasteFromClipboard, confirmDiscard,
 } from './editor/open.js';
+import { saveProject } from './editor/project.js';
 import { previewEvents } from './editor/preview.js';
 import { loadPlugins } from './editor/plugins.js';
 import { initOpenRouter } from './editor/openrouter.js';
@@ -28,6 +29,7 @@ import { saveDialog, copyCanvas } from './dialogs/save.js';
 import { openBatch } from './dialogs/batch.js';
 import { printDialog, printNow } from './dialogs/print.js';
 import { scanDialog } from './dialogs/scan.js';
+import { newDesign } from './dialogs/new-design.js';
 
 // The order of the rail: imports above register panels in file order, so
 // the rail is sorted here into the order people use them.
@@ -43,6 +45,8 @@ function wireFileDrop() {
       const files = await call('file.allow', { paths });
       if (!files.length) return toast(t('drop.none'), { type: 'error' });
       const onStage = view.isOverStage(x, y);
+      const work = files.find((f) => isProjectFile(f.name));
+      if (work) return openPath(work.path);
       if (!doc.open || !onStage) return openPath(files[0].path, files[0].mod);
       const at = view.clientToWorld(x, y);
       files.forEach((f, i) => placeImage(f.path, { version: f.mod, at: { x: at.x + i * 24, y: at.y + i * 24 }, name: f.name }));
@@ -59,9 +63,9 @@ function wireFileDrop() {
     $('#dropHint').hidden = true;
     if (isDesktop() || !hasFiles(e)) return; // the window gets real paths instead
     e.preventDefault();
-    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'));
+    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/') || isProjectFile(f.name));
     if (!file) return;
-    if (doc.open && view.isOverStage(e.clientX, e.clientY)) {
+    if (doc.open && !isProjectFile(file.name) && view.isOverStage(e.clientX, e.clientY)) {
       blobToDataURL(file).then((url) => placeImage(url, { at: view.clientToWorld(e.clientX, e.clientY), name: file.name }));
     } else {
       openBlob(file, file.name);
@@ -134,6 +138,9 @@ async function closePicture() {
   closeDoc();
 }
 
+/** Ctrl+S and the Save button: a design or work file is saved as such, a picture as a picture. */
+const save = () => (doc.isProject ? saveProject() : saveDialog());
+
 async function smartCopy() {
   if (!doc.open) return;
   try { await copyCanvas(await smartCopyCanvas()); } catch (err) { toastError(err); }
@@ -147,7 +154,8 @@ function wireKeyboard() {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
 
-    if (mod && key === 's') { e.preventDefault(); return saveDialog(); }
+    if (mod && key === 's') { e.preventDefault(); return e.shiftKey ? saveProject({ as: true }) : save(); }
+    if (mod && key === 'n') { e.preventDefault(); return newDesign(); }
     if (mod && key === 'e') { e.preventDefault(); return showPanel('export', { user: true }); }
     if (mod && key === 'p') { e.preventDefault(); return (e.shiftKey ? printDialog() : printNow()).catch(toastError); }
     if (mod && key === 'o') { e.preventDefault(); return openDialog(); }
@@ -239,28 +247,37 @@ function wireViewAids() {
 
 // ── topbar, tools, status ──────────────────────────────────────────────────
 
-function wireOpenMenu() {
-  const menu = $('#openMenu');
+/** A menu under an arrow button; run(name) gets the data-<attr> of the item clicked. */
+function wireMenu(button, menu, attr, run) {
   const close = () => { menu.hidden = true; document.removeEventListener('pointerdown', outside, true); };
-  const outside = (e) => { if (!e.target.closest('#openMenu, #btnOpenMore')) close(); };
-  $('#btnOpenMore').onclick = () => {
+  const outside = (e) => { if (!menu.contains(e.target) && !button.contains(e.target)) close(); };
+  button.onclick = () => {
     menu.hidden = !menu.hidden;
     if (!menu.hidden) document.addEventListener('pointerdown', outside, true);
   };
   menu.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-open]');
+    const b = e.target.closest(`[data-${attr}]`);
     if (!b) return;
     close();
-    try {
-      switch (b.dataset.open) {
-        case 'file': await openDialog(); break;
-        case 'url': await openUrl(); break;
-        case 'clipboard': await pasteFromClipboard(); break;
-        case 'scan': await scanDialog(); break;
-        case 'layer': await pickImages(); break;
-        case 'batch': openBatch(); break;
-      }
-    } catch (err) { toastError(err); }
+    try { await run(b.dataset[attr]); } catch (err) { toastError(err); }
+  });
+}
+
+function wireOpenMenu() {
+  wireMenu($('#btnOpenMore'), $('#openMenu'), 'open', async (name) => {
+    switch (name) {
+      case 'design': await newDesign(); break;
+      case 'file': await openDialog(); break;
+      case 'url': await openUrl(); break;
+      case 'clipboard': await pasteFromClipboard(); break;
+      case 'scan': await scanDialog(); break;
+      case 'layer': await pickImages(); break;
+      case 'batch': openBatch(); break;
+    }
+  });
+  wireMenu($('#btnSaveMore'), $('#saveMenu'), 'save', async (name) => {
+    if (name === 'image') await saveDialog();
+    else await saveProject({ as: name === 'project-as' });
   });
 }
 
@@ -271,7 +288,8 @@ function wireTopbar() {
   $('#emptyUrl').onclick = openUrl;
   $('#emptyScan').onclick = () => scanDialog().catch(toastError);
   $('#emptyPaste').onclick = () => pasteFromClipboard();
-  $('#btnSave').onclick = saveDialog;
+  $('#emptyDesign').onclick = newDesign;
+  $('#btnSave').onclick = save;
   $('#btnClose').onclick = closePicture;
   $('#btnExport').onclick = () => showPanel('export', { user: true });
   $('#btnCopy').onclick = smartCopy;
@@ -367,11 +385,12 @@ function wireStatus() {
     $('#toolStrip').hidden = !open;
     $('#viewAids').hidden = !open;
     $('#btnClose').hidden = !open;
-    for (const id of ['#btnSave', '#btnCopy', '#btnExport', '#btnPrint', '#btnPrintSetup']) $(id).disabled = !open;
+    for (const id of ['#btnSave', '#btnSaveMore', '#btnCopy', '#btnExport', '#btnPrint', '#btnPrintSetup']) $(id).disabled = !open;
     $('#btnUndo').disabled = !canUndo();
     $('#btnRedo').disabled = !canRedo();
-    $('#stFile').textContent = open ? (doc.path || doc.name) + (isDirty() ? ' •' : '') : '';
-    $('#stFile').title = doc.path || '';
+    $('#stFile').textContent = open ? (doc.project || doc.path || doc.name) + (isDirty() ? ' •' : '') : '';
+    $('#stFile').title = doc.project || doc.path || '';
+    $('#btnSave').title = t(doc.isProject ? 'top.save_project_hint' : 'top.save_hint');
     $('#stSize').textContent = open ? `${doc.width} × ${doc.height}` : '';
     const title = open ? `${isDirty() ? '• ' : ''}${doc.name} — Pixmark` : 'Pixmark';
     if (title !== lastTitle) {

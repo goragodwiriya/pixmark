@@ -23,6 +23,8 @@ import (
 	_ "github.com/gen2brain/avif"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/webp"
+
+	"github.com/goragodwiriya/pixmark/internal/project"
 )
 
 // maxPixels refuses to decode anything bigger than this (about 100 MP), so a
@@ -69,7 +71,7 @@ func (t *Thumbs) Get(path string, size int) ([]byte, string, error) {
 		return nil, "", errors.New("not a file")
 	}
 	contentType := ContentType(path)
-	if contentType == "" {
+	if contentType == "" && !project.Is(path) {
 		return nil, "", errors.New("not an image")
 	}
 	outType := "image/png" // keeps transparency (signatures)
@@ -95,11 +97,22 @@ func (t *Thumbs) Get(path string, size int) ([]byte, string, error) {
 }
 
 func render(path string, size int, outType string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+	var f io.ReadSeeker
+	if project.Is(path) {
+		// A work file carries a small picture of itself.
+		preview, err := project.Preview(path)
+		if err != nil {
+			return nil, err
+		}
+		f = bytes.NewReader(preview)
+	} else {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		f = file
 	}
-	defer f.Close()
 
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
