@@ -169,6 +169,9 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	imageHeaders(w, contentType)
+	// The library controls thumbnail retention. Avoid a second disk cache
+	// that would survive clearing the thumbnails in the app.
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	_, _ = w.Write(data)
 }

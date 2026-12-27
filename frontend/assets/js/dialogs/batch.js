@@ -11,6 +11,7 @@ import { loadImage } from '../editor/images.js';
 import { developCanvas, isNeutralDev, scaled, makeCanvas } from '../editor/develop.js';
 import { drawLayers } from '../editor/render.js';
 import { templateLayers } from '../panels/templates.js';
+import { ready } from '../editor/preview.js';
 import { writeCanvas, FORMATS, EXT } from './save.js';
 import { refreshLibrary } from '../panels/library.js';
 
@@ -22,7 +23,7 @@ function prefs() {
 }
 
 /** The finished picture for one file. */
-async function processOne(src, version, o) {
+async function processOne(src, version, name, o) {
   const img = await loadImage(src, version);
   let W = img.naturalWidth, H = img.naturalHeight;
   let base = img;
@@ -34,11 +35,15 @@ async function processOne(src, version, o) {
   }
   if (o.stamp) {
     const tp = (app.templates || []).find((x) => x.id === o.stamp);
-    if (tp) layers.push(...(await templateLayers(tp, W, H)).layers);
+    if (!tp) throw new Error(t('err.missing'));
+    const stamp = await templateLayers(tp, W, H);
+    if (stamp.missing.length) throw new Error(t('tpl.missing', { names: stamp.missing.join(', ') }));
+    layers.push(...stamp.layers);
   }
+  await ready(layers);
   let out = makeCanvas(W, H);
   const ctx = out.getContext('2d');
-  const fmt = o.format === 'keep' ? keepFormat(src) : o.format;
+  const fmt = o.format === 'keep' ? keepFormat(name) : o.format;
   if (fmt === 'jpg' || fmt === 'pdf') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); }
   ctx.drawImage(base, 0, 0, W, H);
   drawLayers(ctx, layers, { W, H, base });
@@ -120,21 +125,30 @@ export async function openBatch() {
           let ok = 0, failed = 0;
           for (let i = 0; i < files.length; i++) {
             const f = files[i];
+            const row = $(`[data-file="${i}"]`, root);
+            if (row) {
+              row.classList.remove('done', 'failed');
+              row.textContent = f.name;
+              row.removeAttribute('title');
+            }
             $('#bStatus', root).textContent = t('batch.working', { n: i + 1, total: files.length, name: f.name });
             bar.firstElementChild.style.width = `${(i / files.length) * 100}%`;
             try {
-              const { canvas, format } = await processOne(f.src, f.v, o);
+              const { canvas, format } = await processOne(f.src, f.v, f.name, o);
               const [stem] = splitExt(f.name);
               const dir = o.dest === 'folder' ? o.dir : (f.path ? dirname(f.path) : '');
               if (!dir && !serve) throw new Error(t('err.need_path'));
               const path = joinPath(dir || '', `${stem}${o.suffix}${EXT[format]}`, app.sep);
               await writeCanvas(canvas, { format, quality: o.quality, path, dest: serve && !f.path ? 'choose' : 'next' });
               ok++;
-              $(`[data-file="${i}"]`, root)?.classList.add('done');
+              row?.classList.add('done');
             } catch (err) {
               failed++;
-              $(`[data-file="${i}"]`, root)?.classList.add('failed');
-              console.error(err);
+              if (row) {
+                row.classList.add('failed');
+                row.textContent = f.name + ' — ' + err.message;
+                row.title = err.message;
+              }
             }
           }
           bar.firstElementChild.style.width = '100%';

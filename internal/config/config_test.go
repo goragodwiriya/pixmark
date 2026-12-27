@@ -223,3 +223,26 @@ func TestTags(t *testing.T) {
 		t.Fatalf("reloaded %v", got)
 	}
 }
+
+func TestExportSettingsSurviveReopen(t *testing.T) {
+	for _, format := range []string{"webp", "avif"} {
+		dir := t.TempDir()
+		store, err := Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := Defaults().Export
+		want.Format, want.Scale, want.Background = format, 155, "#aaBBcc"
+		want.Next = false
+		if err := store.Update(func(s *Settings) { s.Export = want }); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := reopened.Settings().Export; got != want {
+			t.Fatalf("got %+v, want %+v", got, want)
+		}
+	}
+}

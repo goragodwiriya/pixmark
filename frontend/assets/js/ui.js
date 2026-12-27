@@ -74,7 +74,7 @@ export function modal({ title, body = '', wide = false, buttons = [], onOpen }) 
     }
     const onKey = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); close(null); }
-      if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA') {
+      if (e.key === 'Enter' && !e.shiftKey && !['TEXTAREA', 'SELECT', 'BUTTON'].includes(e.target.tagName)) {
         const primary = buttons.find((b) => b.primary);
         if (primary) {
           e.preventDefault();

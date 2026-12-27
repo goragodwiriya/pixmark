@@ -35,15 +35,18 @@ type Root struct {
 
 // Export holds the last choices of the save dialog.
 type Export struct {
-	Format  string `json:"format"`  // jpg | png | pdf
-	Quality int    `json:"quality"` // 1-100, jpg only
-	Suffix  string `json:"suffix"`  // added to the original name
-	PdfPage string `json:"pdfPage"` // image | a4 | a4-card
-	Next    bool   `json:"next"`    // save next to the original without asking
+	Format     string `json:"format"`     // jpg | png | webp | avif | pdf
+	Quality    int    `json:"quality"`    // encoder quality
+	Suffix     string `json:"suffix"`     // added to the original name
+	PdfPage    string `json:"pdfPage"`    // image | a4 | a4-card
+	Next       bool   `json:"next"`       // save next to the original
+	Scale      int    `json:"scale"`      // percent
+	Background string `json:"background"` // opaque export colour
 }
 
 // Settings is settings.json.
 type Settings struct {
+	CacheMiB  int      `json:"cacheMiB"`
 	Theme     string   `json:"theme"`
 	Language  string   `json:"language"`
 	Roots     []Root   `json:"roots"`
@@ -78,8 +81,9 @@ type Store struct {
 // Defaults are the settings of a fresh install.
 func Defaults() Settings {
 	return Settings{
-		Theme:  "dark",
-		Export: Export{Format: "jpg", Quality: 92, Suffix: "-signed", PdfPage: "a4-card"},
+		Theme:    "dark",
+		CacheMiB: 256,
+		Export:   Export{Format: "jpg", Quality: 92, Suffix: "-signed", PdfPage: "a4-card", Next: true, Scale: 100, Background: "#ffffff"},
 	}
 }
 
@@ -388,18 +392,38 @@ func NewID() string {
 	return hex.EncodeToString(b)
 }
 
+func ValidCacheLimit(mib int) bool {
+	switch mib {
+	case 64, 128, 256, 512, 1024:
+		return true
+	}
+	return false
+}
+
 func normalise(s *Settings) {
 	d := Defaults()
+	if !ValidCacheLimit(s.CacheMiB) {
+		s.CacheMiB = d.CacheMiB
+	}
 	if s.Theme != "dark" && s.Theme != "light" {
 		s.Theme = d.Theme
 	}
 	switch s.Export.Format {
-	case "jpg", "png", "pdf":
+	case "jpg", "png", "webp", "avif", "pdf":
 	default:
 		s.Export.Format = d.Export.Format
 	}
 	if s.Export.Quality < 1 || s.Export.Quality > 100 {
 		s.Export.Quality = d.Export.Quality
+	}
+	if s.Export.Scale < 10 || s.Export.Scale > 400 {
+		s.Export.Scale = d.Export.Scale
+	}
+	bg := s.Export.Background
+	if len(bg) != 7 || bg[0] != '#' {
+		s.Export.Background = d.Export.Background
+	} else if _, err := hex.DecodeString(bg[1:]); err != nil {
+		s.Export.Background = d.Export.Background
 	}
 	switch s.Export.PdfPage {
 	case "image", "a4", "a4-card":

@@ -1,6 +1,6 @@
 module github.com/goragodwiriya/pixmark
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/fsnotify/fsnotify v1.9.0
@@ -9,7 +9,7 @@ require (
 	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
 	github.com/wailsapp/wails/v2 v2.17.1
 	golang.org/x/image v0.49.0
-	golang.org/x/net v0.60.0
+	golang.org/x/net v0.65.0
 )
 
 require (
@@ -39,7 +39,7 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasttemplate v1.2.2 // indirect
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
-	golang.org/x/crypto v0.57.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

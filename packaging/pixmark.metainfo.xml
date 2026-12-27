@@ -13,10 +13,11 @@
       applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF.
     </p>
     <p>
-      Its library points at the folders where your pictures already are:
-      nothing is copied or stored separately.
+      Pixmark opens originals in their own folders and caches thumbnails locally.
     </p>
   </description>
+  <url type="homepage">https://goragodwiriya.github.io/pixmark/</url>
+  <url type="bugtracker">https://github.com/goragodwiriya/pixmark/issues</url>
   <developer id="io.github.goragodwiriya">
     <name>Goragod Wiriya</name>
   </developer>

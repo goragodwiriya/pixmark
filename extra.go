@@ -29,10 +29,15 @@ func (a *App) mkdir(dir string, unique bool) (any, error) {
 		return nil, fail("err.need_absolute")
 	}
 	dir = filepath.Clean(dir)
+	var err error
 	if unique {
-		dir = uniquePath(dir)
+		if err = os.MkdirAll(filepath.Dir(dir), 0o755); err == nil {
+			dir, err = createUnique(dir, func(name string) error { return os.Mkdir(name, 0o755) })
+		}
+	} else {
+		err = os.MkdirAll(dir, 0o755)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err != nil {
 		return nil, fail("err.save", err.Error())
 	}
 	return map[string]any{"path": dir}, nil
@@ -173,7 +178,7 @@ func fetchImage(raw string) (any, error) {
 }
 
 // pluginsDir holds the user's own page plugins (see README): .js files that
-// call Editor.plugin.register.
+// call Pixmark.plugin.register.
 func (a *App) pluginsDir() string { return filepath.Join(a.store.Dir, "plugins") }
 
 func (a *App) plugins() []string {

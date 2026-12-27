@@ -9,6 +9,7 @@ import { doc, events } from './doc.js';
 import { developCanvas, isNeutralDev, scaled, makeCanvas } from './develop.js';
 import { drawLayers } from './render.js';
 import { loadImage } from './images.js';
+import { t } from '../i18n.js';
 import { emitter } from '../util.js';
 
 export const previewEvents = emitter(); // ready, busy
@@ -106,12 +107,17 @@ events.on('dev', () => { if (doc.open) plan(); });
 // ── the finished picture ───────────────────────────────────────────────────
 
 /** Wait for pictures and fonts so nothing is missing from the result. */
-export async function ready() {
+export async function ready(layers = doc.layers) {
   const srcs = [];
-  for (const l of doc.layers) {
+  for (const l of layers) {
+    if (l.hidden) continue;
     if ((l.type === 'image' || (l.type === 'watermark' && l.mode === 'image')) && l.src) srcs.push(loadImage(l.src, l.v));
   }
-  await Promise.allSettled(srcs);
+  try {
+    await Promise.all(srcs);
+  } catch {
+    throw new Error(t('err.export_layer'));
+  }
   await document.fonts.ready;
 }
 
@@ -128,7 +134,7 @@ export async function developed(scale = 1) {
  * transparency), crop {x, y, w, h} (picture pixels), layers (default doc.layers) }
  */
 export async function renderPicture({ scale = 1, background = null, crop = null, layers = doc.layers } = {}) {
-  await ready();
+  await ready(layers);
   const W = doc.width, H = doc.height;
   const base = await developed(scale > 1 ? 1 : scale);
   const area = crop || { x: 0, y: 0, w: W, h: H };

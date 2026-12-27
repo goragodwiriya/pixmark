@@ -14,6 +14,7 @@ import { autoAdjust, scaled } from '../editor/develop.js';
 import {
   FILTERS, DEFAULT_ADJUST, DEFAULT_ENHANCE, DEFAULT_EFFECTS, DEFAULT_TRANSFORM, DEFAULT_BACKGROUND, developImage, defaultDev,
 } from '../editor/pixels.js';
+import { perspectiveDialog } from '../dialogs/perspective.js';
 import { copyCanvas } from '../dialogs/save.js';
 
 // ── crop and turn ─────────────────────────────────────────────────────
@@ -62,6 +63,7 @@ const cropForm = formPanel(() => [
         { act: 'copy-sel', icon: 'copy', title: 'crop.copy' },
       ] },
       { type: 'hint', text: 'crop.hint' },
+      { type: 'buttons', items: [{ act: 'perspective', text: 'perspective.title', icon: 'perspective', cls: 'block' }] },
     ],
   },
   {
@@ -97,6 +99,7 @@ const cropForm = formPanel(() => [
       case 'flip-h': flip('h'); break;
       case 'flip-v': flip('v'); break;
       case 'reset-turn': setDev((d) => { d.transform = { ...DEFAULT_TRANSFORM }; }); commit('straighten'); break;
+      case 'perspective': await perspectiveDialog(); break;
       case 'go-resize': showPanel('resize', { user: true }); break;
     }
   } catch (err) { toastError(err); }

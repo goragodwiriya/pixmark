@@ -14,12 +14,13 @@ import {
 import { openBatch } from '../dialogs/batch.js';
 import { printDialog } from '../dialogs/print.js';
 
-const state = { ...exportPrefs(), name: '', dest: 'next', slices: 0, turn: false, preview: true };
+const state = { name: '', dest: 'next', slices: 0, turn: false, preview: true };
 
 function resetName() {
+  Object.assign(state, exportPrefs());
   const [stem] = splitExt(doc.name || 'image');
   state.name = `${stem}${state.suffix || ''}`;
-  state.dest = doc.path ? 'next' : 'choose';
+  state.dest = doc.path && state.next !== false ? 'next' : 'choose';
 }
 
 const lossy = () => ['jpg', 'webp', 'avif', 'pdf'].includes(state.format);

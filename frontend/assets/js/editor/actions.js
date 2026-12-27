@@ -250,6 +250,14 @@ export async function applyCrop() {
   setBase(canvas, w, h, mapLayers((px, py) => ({ x: px - x, y: py - y })), 'crop');
 }
 
+/** Commit the corrected base and move layer anchors in one undo step. */
+export function applyPerspective(canvas, map) {
+  view.cancelCrop();
+  doc.dev.transform = { ...DEFAULT_TRANSFORM };
+  doc.dev.background = { ...DEFAULT_BACKGROUND };
+  setBase(canvas, canvas.width, canvas.height, mapLayers(map), 'perspective');
+}
+
 /** Straighten: a free turn of the picture inside its frame. */
 export function straighten(deg, { final = false } = {}) {
   setDev((d) => { d.transform.rotate = deg; });

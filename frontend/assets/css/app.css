@@ -285,6 +285,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 
 .toasts { position: fixed; right: 16px; bottom: 40px; z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .toast { display: flex; align-items: center; gap: 10px; max-width: 420px; padding: 9px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13.5px; animation: toast-in .16s ease-out; }
+/* A notification must not intercept clicks on an open dialog. */
+body:has(#modalRoot > .modal-back) .toasts { pointer-events: none; }
+body:has(#modalRoot > .modal-back) .toast.ok { display: none; }
 .toast.error { border-color: var(--danger); }
 .toast.ok { border-color: var(--ok); }
 .toast button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font-weight: 600; }
@@ -440,3 +443,31 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .scan-dlg [data-status] { min-height: 1.4em; margin: 2px 0 8px; }
 .modal-back.working .modal { cursor: progress; }
 .modal-back.working .modal footer .btn, .modal-back.working .scan-dlg button, .modal-back.working .scan-dlg select { opacity: .55; pointer-events: none; }
+
+/* Four-corner document correction */
+.modal.perspective-modal { width: min(980px, 100%); }
+.persp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 225px; gap: 18px; }
+.persp-stage, .persp-result { display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--stage); }
+.persp-stage { position: relative; --work-height: clamp(220px, calc(100vh - 235px), 625px); padding: 20px; min-height: calc(var(--work-height) + 40px); }
+.persp-frame { position: relative; width: min(100%, calc(var(--work-height) * var(--ratio))); aspect-ratio: var(--ratio); }
+.persp-frame canvas, .persp-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.persp-loupe { position: absolute; top: 10px; width: 110px; height: 110px; border-radius: 50%; border: 2px solid #fff; background: var(--stage); box-shadow: var(--shadow); pointer-events: none; z-index: 2; }
+.persp-controls .hint { color: var(--muted); }
+.persp-mask { fill: rgba(0,0,0,.58); }
+.persp-frame polygon { stroke: #56c8ff; stroke-width: 2; fill: none; }
+.persp-frame.invalid polygon { stroke: var(--danger); }
+.persp-guides { fill: none; stroke: rgba(255,255,255,.8); stroke-width: 1; stroke-dasharray: 5 4; filter: drop-shadow(0 1px 1px #172a44); }
+.persp-point { position: absolute; transform: translate(-50%, -50%); width: 32px; height: 32px; padding: 0; background: transparent; border: none; cursor: move; touch-action: none; }
+.persp-point::after { content: ''; display: block; margin: auto; width: 12px; height: 12px; border-radius: 50%; border: 3px solid white; background: #1674ce; box-shadow: 0 1px 5px #07101eaa; }
+.persp-point:focus-visible, .persp-point:hover { outline: 2px solid #56c8ff; border-radius: 50%; z-index: 1; }
+.persp-controls { display: flex; flex-direction: column; gap: 8px; }
+.persp-controls select, .persp-progress { width: 100%; }
+.persp-controls strong { margin-top: 8px; }
+.persp-result { height: clamp(90px, 23vh, 180px); padding: 6px; }
+.persp-result canvas { max-width: 100%; max-height: 100%; }
+.persp-controls output { color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.persp-result:has(canvas[hidden]) + output { color: var(--danger); }
+@media (max-width: 660px) {
+  .persp-grid { grid-template-columns: 1fr; }
+  .persp-stage { position: relative; --work-height: 42vh; }
+}

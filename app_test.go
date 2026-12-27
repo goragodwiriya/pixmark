@@ -12,7 +12,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -46,17 +48,60 @@ func errKey(err error) string {
 func TestUniquePath(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(dir, "card-signed.jpg")
-	if got := uniquePath(first); got != first {
-		t.Fatalf("free name changed: %s", got)
+	for _, want := range []string{"card-signed.jpg", "card-signed (2).jpg", "card-signed (3).jpg"} {
+		got, err := writeAtomic(first, []byte(want), true)
+		if err != nil || filepath.Base(got) != want {
+			t.Fatalf("got %q, %v, want %q", got, err, want)
+		}
 	}
-	_ = os.WriteFile(first, nil, 0o600)
-	second := uniquePath(first)
-	if filepath.Base(second) != "card-signed (2).jpg" {
-		t.Fatalf("got %s", second)
+	if path, err := createUnique(first, func(string) error { return os.ErrExist }); path != "" || !errors.Is(err, os.ErrExist) {
+		t.Fatalf("name exhaustion: %q, %v", path, err)
 	}
-	_ = os.WriteFile(second, nil, 0o600)
-	if got := filepath.Base(uniquePath(first)); got != "card-signed (3).jpg" {
-		t.Fatalf("got %s", got)
+	if _, err := createUnique(first, func(string) error { return os.ErrPermission }); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("creation error: %v", err)
+	}
+}
+
+func TestConcurrentExports(t *testing.T) {
+	dir := t.TempDir()
+	app := newTestApp(t)
+	var wg sync.WaitGroup
+	const count = 12
+	for i := range count {
+		wg.Go(func() {
+			if _, err := writeAtomic(filepath.Join(dir, "card.png"), []byte{byte(i)}, true); err != nil {
+				t.Error(err)
+			}
+			if _, err := app.mkdir(filepath.Join(dir, "tiles"), true); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	items, err := os.ReadDir(dir)
+	if err != nil || len(items) != count*2 {
+		t.Fatalf("expected %d files and folders, got %d: %v", count*2, len(items), err)
+	}
+	seen := map[byte]bool{}
+	for _, item := range items {
+		if item.IsDir() {
+			continue
+		}
+		info, err := item.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+			t.Errorf("export permissions: %v", info.Mode())
+		}
+		data, err := os.ReadFile(filepath.Join(dir, item.Name()))
+		if err != nil || len(data) != 1 || seen[data[0]] {
+			t.Fatalf("unexpected export %v: %v", data, err)
+		}
+		seen[data[0]] = true
+	}
+	if len(seen) != count {
+		t.Fatalf("got %d distinct files", len(seen))
 	}
 }
 
@@ -192,7 +237,7 @@ func TestAssetHandler(t *testing.T) {
 		t.Fatalf("allowed image: %d %v", rec.Code, rec.Header())
 	}
 	thumb := get("/thumb?s=64&path=" + url.QueryEscape(photo))
-	if thumb.Code != 200 || thumb.Header().Get("Content-Type") != "image/jpeg" {
+	if thumb.Code != 200 || thumb.Header().Get("Cache-Control") != "no-store" || thumb.Header().Get("Content-Type") != "image/jpeg" {
 		t.Fatalf("thumbnail: %d", thumb.Code)
 	}
 }
@@ -204,18 +249,22 @@ func TestServeGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	const token = "0123456789abcdef"
-	h := guard("8765", token, app, handler)
+	const host = "127.0.0.1:8765"
+	h := guard(host, token, app, handler)
 	do := func(method, target, host string, cookie bool, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, strings.NewReader(body))
 		req.Host = host
+		if method == http.MethodPost {
+			req.Header.Set("Origin", "http://"+host)
+			req.Header.Set("Content-Type", "application/json; charset=utf-8")
+		}
 		if cookie {
-			req.AddCookie(&http.Cookie{Name: tokenCookie, Value: token})
+			req.AddCookie(&http.Cookie{Name: tokenCookie + "8765", Value: token})
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	const host = "127.0.0.1:8765"
 
 	if code := do("GET", "/", "evil.example:8765", true, "").Code; code != http.StatusForbidden {
 		t.Fatalf("foreign Host header: %d", code)
@@ -235,6 +284,25 @@ func TestServeGuard(t *testing.T) {
 	}
 	if code := do("GET", "/api/call", host, true, "").Code; code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET api: %d", code)
+	}
+	for _, tc := range []struct {
+		origin, media string
+		want          int
+	}{
+		{"http://127.0.0.1:8766", "application/json", http.StatusForbidden},
+		{"null", "application/json", http.StatusForbidden},
+		{"", "application/json", http.StatusForbidden},
+		{"http://" + host, "text/plain", http.StatusUnsupportedMediaType},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "http://"+host+"/api/call", strings.NewReader(`{"action":"app.state"}`))
+		req.AddCookie(login.Result().Cookies()[0])
+		req.Header.Set("Origin", tc.origin)
+		req.Header.Set("Content-Type", tc.media)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("origin %q, media %q: got %d, want %d", tc.origin, tc.media, rec.Code, tc.want)
+		}
 	}
 	rec := do("POST", "/api/call", host, true, `{"action":"app.state"}`)
 	var reply struct {
@@ -290,5 +358,30 @@ func TestServeFont(t *testing.T) {
 		if rec := get(p); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", p, rec.Code)
 		}
+	}
+}
+
+func TestThumbnailBudget(t *testing.T) {
+	app := newTestApp(t)
+	if app.store.Settings().CacheMiB != 256 {
+		t.Fatal("wrong default")
+	}
+	if _, err := app.Call("lib.cacheLimit", map[string]any{"mib": -1}); errKey(err) != "err.bad_request" {
+		t.Fatal("accepted invalid limit")
+	}
+	if _, err := app.Call("lib.cacheLimit", map[string]any{"mib": 64}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := NewApp(app.store.Dir, app.thumbs.Dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stats, err := again.Call("lib.cache", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(stats)
+	if !bytes.Contains(data, []byte(`"limitMiB":64`)) {
+		t.Fatalf("cache limit not persisted: %s", data)
 	}
 }

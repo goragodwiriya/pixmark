@@ -66,8 +66,7 @@ Description: sign, stamp and edit pictures from your own folders
  applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF,
  one file at a time or many at once.
  .
- Its library points at the folders where your pictures already are:
- nothing is copied or stored separately.
+ Pixmark opens originals in their own folders and caches thumbnails locally.
 CONTROL
 
 dpkg-deb --root-owner-group -Zxz --build "$root" "$out" >/dev/null

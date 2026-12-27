@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
+	"time"
 
 	_ "image/gif"
 
@@ -29,10 +31,14 @@ const maxPixels = 100_000_000
 
 // Thumbs makes thumbnails on demand and keeps them in a cache folder. The
 // cache key includes the file's size and modification time, so an edited
-// file gets a new thumbnail; stale ones are simply never read again.
+// file gets a new thumbnail. See cache.go for expiry and size limits.
 type Thumbs struct {
-	Dir  string
-	gate chan struct{}
+	Dir         string
+	gate        chan struct{}
+	mu          sync.Mutex
+	limit, used int64
+	lastScan    time.Time
+	generation  uint64
 }
 
 // NewThumbs uses <user cache dir>/<app>/thumbs when dir is "".
@@ -47,7 +53,7 @@ func NewThumbs(dir, app string) (*Thumbs, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	return &Thumbs{Dir: dir, gate: make(chan struct{}, max(1, runtime.NumCPU()))}, nil
+	return &Thumbs{Dir: dir, limit: 256 << 20, gate: make(chan struct{}, max(1, runtime.NumCPU()))}, nil
 }
 
 // Get returns a thumbnail no larger than size×size, and its content type.
@@ -72,20 +78,19 @@ func (t *Thumbs) Get(path string, size int) ([]byte, string, error) {
 	}
 	sum := sha1.Sum([]byte(fmt.Sprintf("%s|%d|%d|%d", path, info.Size(), info.ModTime().UnixNano(), size)))
 	key := hex.EncodeToString(sum[:])
-	cached := filepath.Join(t.Dir, key[:2], key)
-	if data, err := os.ReadFile(cached); err == nil && len(data) > 0 {
+	name := filepath.Join(key[:2], key)
+	data, generation := t.cached(name)
+	if len(data) > 0 {
 		return data, outType, nil
 	}
 
 	t.gate <- struct{}{}
-	data, err := render(path, size, outType)
+	data, err = render(path, size, outType)
 	<-t.gate
 	if err != nil {
 		return nil, "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(cached), 0o700); err == nil {
-		_ = os.WriteFile(cached, data, 0o600)
-	}
+	t.store(name, data, generation)
 	return data, outType, nil
 }
 

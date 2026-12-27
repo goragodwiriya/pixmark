@@ -359,6 +359,7 @@ function hint() {
 }
 
 function wireStatus() {
+  let lastTitle = '';
   $('#stSize').addEventListener('click', () => { if (doc.open) showPanel('resize', { user: true }); });
   const update = () => {
     const open = doc.open;
@@ -372,7 +373,12 @@ function wireStatus() {
     $('#stFile').textContent = open ? (doc.path || doc.name) + (isDirty() ? ' •' : '') : '';
     $('#stFile').title = doc.path || '';
     $('#stSize').textContent = open ? `${doc.width} × ${doc.height}` : '';
-    document.title = open ? `${isDirty() ? '• ' : ''}${doc.name} — Pixmark` : 'Pixmark';
+    const title = open ? `${isDirty() ? '• ' : ''}${doc.name} — Pixmark` : 'Pixmark';
+    if (title !== lastTitle) {
+      document.title = title;
+      window.runtime?.WindowSetTitle?.(title);
+      lastTitle = title;
+    }
     hint();
   };
   let lastDirty = false;

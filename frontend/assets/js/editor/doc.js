@@ -173,11 +173,13 @@ export function setDev(change) {
 /** Record the current state as one undo step. */
 export function commit(label = 'edit') {
   if (!doc.open) return;
+  // Editing after Undo discards the redo branch, including any save on it.
+  if (doc.savedIndex > doc.index) doc.savedIndex = -1;
   doc.history = doc.history.slice(0, doc.index + 1);
   doc.history.push(snapshot(label));
   if (doc.history.length > MAX_HISTORY) {
     doc.history.shift();
-    doc.savedIndex--;
+    if (doc.savedIndex >= 0) doc.savedIndex--;
   }
   doc.index = doc.history.length - 1;
   events.emit('history');

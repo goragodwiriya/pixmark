@@ -14,10 +14,20 @@ pixmark \- sign, stamp and edit pictures from your own folders
 Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
 pictures, crops, turns and resizes them, adjusts light and colour and saves
 PNG, JPG, WebP, AVIF or PDF. Its library points at the folders where the
-pictures already are; nothing is copied.
+pictures already are. Pixmark caches thumbnails locally.
+.PP
+In Crop and turn, choose Four-corner correction and drag the four points
+to the document corners. Select an aspect ratio, check the preview and
+apply. Arrow keys move the selected corner one pixel, or ten with Shift.
+Layer anchors move with the document. Check their positions before saving.
+.PP
+On filesystems with Unix permissions, exported files are private to the
+owner. Saving beside an original adds a number if the name is taken.
+Batch export skips a file if an image required by its stamp is missing.
 .PP
 Given an \fIimage\fR, Pixmark opens it. When Pixmark is running already, the
-image opens in the window that is there.
+image opens in the window that is there. The title bar shows the current
+file name. A leading bullet indicates unsaved changes.
 .SH OPTIONS
 .TP
 \fB\-\-config\fR \fIdir\fR
@@ -30,7 +40,8 @@ Keep thumbnails in \fIdir\fR instead of \fI~/.cache/pixmark/thumbs\fR.
 \fB\-\-serve\fR \fIaddress\fR
 Run in a web browser instead of a window, for example
 \fB\-\-serve 127.0.0.1:8765\fR. Pixmark prints a link with a token to open;
-it accepts connections from this computer only.
+keep the link private. Pixmark accepts connections from this computer
+only and checks that JSON commands come from the same origin.
 .TP
 \fB\-\-version\fR
 Print the version and exit.
@@ -38,7 +49,13 @@ Print the version and exit.
 .TP
 .I ~/.config/pixmark/
 settings.json (linked folders, favourites, recent files), templates.json
-(stamps) and plugins/ (plugin scripts).
+(stamps), plugins/ (trusted plugin scripts) and openrouter.json
+(optional OpenRouter key and settings).
 .TP
 .I ~/.cache/pixmark/
-Thumbnails and downloaded Google Fonts; safe to delete.
+Thumbnails and downloaded Google Fonts. The library cache control lets
+you clear thumbnails and set their disk budget (64 to 1024 MiB, default
+256 MiB). Thumbnails unused for 30 days expire at startup or during
+daily checks on access. When over budget, Pixmark removes the least
+recently used thumbnails until usage is at most 90 percent of the limit.
+This leaves original pictures and downloaded fonts in place.

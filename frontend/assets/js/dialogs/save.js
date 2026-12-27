@@ -97,11 +97,14 @@ export async function writeCanvas(canvas, opts) {
 export async function exportPicture(opts = {}) {
   if (!doc.open) return null;
   const prefs = { ...exportPrefs(), ...opts };
+  if (isEditing()) commitEdit();
+  const snapshot = doc.history[doc.index];
   const canvas = await finishedCanvas(prefs.format, prefs.scale, prefs.background);
+  if (doc.history[doc.index] !== snapshot) throw new Error(t('err.export_changed'));
   const dest = prefs.dest || (doc.path && prefs.next !== false ? 'next' : 'choose');
   const res = await writeCanvas(canvas, { ...prefs, dest, path: suggestedPath(prefs, prefs.format) });
   if (!res) return null;
-  markSaved();
+  if (doc.history[doc.index] === snapshot) markSaved();
   refreshLibrary();
   if (res.downloaded) toast(t('save.downloaded', { name: res.path }), { type: 'ok' });
   else {
@@ -160,7 +163,7 @@ export async function saveDialog() {
           prefs.quality = Number($('#sQuality', root).value);
           prefs.pdfPage = $('#sPdf', root).value;
           prefs.suffix = $('#sSuffix', root).value.trim();
-          prefs.next = dest === 'next';
+          if (canNext) prefs.next = dest === 'next';
           try {
             const res = await exportPicture({ ...prefs, fileName: '', dir: '', dest });
             if (!res) return false;

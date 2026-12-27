@@ -69,6 +69,7 @@ func NewApp(configDir, cacheDir string, gui bool) (*App, error) {
 	}
 	a := &App{store: store, thumbs: thumbs, gui: gui, allowed: map[string]bool{}}
 	s := store.Settings()
+	_, _ = thumbs.Maintain(s.CacheMiB, false)
 	for _, p := range append(append([]string{}, s.Favorites...), s.Recent...) {
 		a.allow(p)
 	}
@@ -230,6 +231,19 @@ func (a *App) Call(action string, payload map[string]any) (any, error) {
 		}
 		return true, a.store.Update(func(s *config.Settings) { s.Export = e })
 
+	case "lib.cache":
+		return a.thumbs.Maintain(0, false)
+	case "lib.clearCache":
+		return a.thumbs.Maintain(0, true)
+	case "lib.cacheLimit":
+		limit := p.int("mib")
+		if !config.ValidCacheLimit(limit) {
+			return nil, fail("err.bad_request")
+		}
+		if err := a.store.Update(func(s *config.Settings) { s.CacheMiB = limit }); err != nil {
+			return nil, fail("err.save", err.Error())
+		}
+		return a.thumbs.Maintain(limit, false)
 	case "lib.addRoot":
 		return a.addRoot(p.str("path"))
 	case "lib.removeRoot":
@@ -568,9 +582,6 @@ func (a *App) pickFiles(title string, multiple bool) (any, error) {
 
 var extensions = map[string]string{"jpg": ".jpg", "png": ".png", "pdf": ".pdf", "webp": ".webp", "avif": ".avif"}
 
-// save writes a finished picture. With ask (or no path) a save dialog opens
-// in the folder of the suggested path; otherwise the file goes exactly there,
-// with " (2)", " (3)"... added when unique is set and the name is taken.
 // readClipboard returns the picture on the clipboard (base64 PNG) or, when
 // image files were copied in a file manager, their paths - which the user
 // handed over, so the page may read them.
@@ -592,6 +603,9 @@ func (a *App) readClipboard() (any, error) {
 	return map[string]any{"paths": paths}, nil
 }
 
+// save writes a finished picture. With ask (or no path) a save dialog opens
+// in the folder of the suggested path; otherwise the file goes exactly there,
+// with " (2)", " (3)"... added when unique is set and the name is taken.
 func (a *App) save(p args) (any, error) {
 	format := p.str("format")
 	ext, ok := extensions[format]
@@ -647,10 +661,8 @@ func (a *App) save(p args) (any, error) {
 	if !strings.EqualFold(filepath.Ext(path), ext) && !(format == "jpg" && strings.EqualFold(filepath.Ext(path), ".jpeg")) {
 		path += ext
 	}
-	if p.bool("unique") {
-		path = uniquePath(path)
-	}
-	if err := writeAtomic(path, data); err != nil {
+	path, err = writeAtomic(path, data, p.bool("unique"))
+	if err != nil {
 		return nil, fail("err.save", err.Error())
 	}
 	a.allow(path)
@@ -663,37 +675,62 @@ func dirExists(dir string) bool {
 	return err == nil && info.IsDir()
 }
 
-func uniquePath(path string) string {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return path
-	}
+// Reserve each candidate at creation time. Never fall back to overwriting
+// the original if all numbered names are taken.
+func createUnique(path string, create func(string) error) (string, error) {
 	ext := filepath.Ext(path)
 	base := strings.TrimSuffix(path, ext)
-	for i := 2; i < 10000; i++ {
-		next := fmt.Sprintf("%s (%d)%s", base, i, ext)
-		if _, err := os.Stat(next); errors.Is(err, os.ErrNotExist) {
-			return next
+	next := path
+	for i := 1; i < 10000; i++ {
+		if i > 1 {
+			next = fmt.Sprintf("%s (%d)%s", base, i, ext)
+		}
+		err := create(next)
+		if err == nil {
+			return next, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return "", err
 		}
 	}
-	return path
+	return "", fmt.Errorf("%s: %w", path, os.ErrExist)
 }
 
-func writeAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".pixmark-*")
+func writeAtomic(path string, data []byte, unique bool) (string, error) {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".pixmark-*")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
-		return err
+		return "", err
 	}
 	if err := tmp.Close(); err != nil {
-		return err
+		return "", err
 	}
-	_ = os.Chmod(tmp.Name(), 0o644)
-	return os.Rename(tmp.Name(), path)
+	// Keep CreateTemp's private permissions for signed documents.
+	if unique {
+		return createUnique(path, func(name string) error {
+			// Link publishes the complete file without replacing an existing name.
+			// On filesystems without hard links, reserve the name exclusively.
+			if err := os.Link(tmp.Name(), name); err == nil || errors.Is(err, os.ErrExist) {
+				return err
+			}
+			f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				return err
+			}
+			if err = f.Close(); err == nil {
+				err = os.Rename(tmp.Name(), name)
+			}
+			if err != nil {
+				_ = os.Remove(name)
+			}
+			return err
+		})
+	}
+	return path, os.Rename(tmp.Name(), path)
 }
 
 // reveal opens the file manager at a file (selected where the system can) or

@@ -13,7 +13,7 @@
 # The version comes from the VERSION file.
 
 BIN := pixmark
-VERSION ?= $(shell cat VERSION)
+VERSION := $(shell cat VERSION)
 LDFLAGS := -s -w -X main.Version=$(VERSION)
 # WebKitGTK 4.1 is what Debian 12, Ubuntu 22.04+ and Mint 21+ ship.
 LINUX_TAGS := desktop,production,webkit2_41

@@ -5,7 +5,7 @@
 import { app, call, thumbUrl, onEvent } from '../api.js';
 import { t } from '../i18n.js';
 import { $, icon, toast, toastError, promptDialog, confirmDialog, modal } from '../ui.js';
-import { escapeHtml, basename, dirname } from '../util.js';
+import { escapeHtml, basename, dirname, formatBytes } from '../util.js';
 import { doc } from '../editor/doc.js';
 import { view } from '../editor/view.js';
 import { placeImage } from '../editor/actions.js';
@@ -81,6 +81,7 @@ function renderSources() {
     `<div class="src ${active ? 'active' : ''}" ${attrs}>${ic}<span class="name">${escapeHtml(name)}</span>${extra}</div>`;
   $('#libSources').innerHTML = `
     <div class="lib-title"><span>${escapeHtml(t('lib.title'))}</span><span class="lib-title-btns">
+      <button class="icon-btn small" data-cache title="${escapeHtml(t('cache.title'))}" aria-label="${escapeHtml(t('cache.title'))}">${icon('sliders')}</button>
       <button class="icon-btn small" data-mode="full" data-lib-side-only title="${escapeHtml(t('lib.mode_full'))}">${icon('fullscreen')}</button>
       <button class="icon-btn small" data-mode="hidden" data-lib-side-only title="${escapeHtml(t('lib.mode_hidden'))}">${icon('back')}</button>
       <button class="icon-btn small" data-mode="back" data-lib-full-only title="${escapeHtml(t('lib.back_to_picture'))}">${icon('close')}</button></span></div>
@@ -200,7 +201,37 @@ async function tagMenu(name) {
   } catch (err) { toastError(err); }
 }
 
+async function cacheDialog() {
+  const stats = await call('lib.cache');
+  const size = formatBytes(stats.bytes);
+  const choice = await modal({
+    title: t('cache.title'),
+    body: `<p>${escapeHtml(t('cache.used', { count: stats.count, size }))}</p>
+      <label class="row"><span>${escapeHtml(t('cache.limit'))}</span>
+        <select class="grow" id="cacheLimit">${[64, 128, 256, 512, 1024].map((mib) =>
+          `<option value="${mib}" ${stats.limitMiB === mib ? 'selected' : ''}>${mib} MiB</option>`).join('')}</select></label>
+      <p class="hint">${escapeHtml(t('cache.hint'))}</p>`,
+    buttons: [
+      { label: t('cache.clear'), danger: true, value: 'clear' },
+      { label: t('common.cancel'), value: null },
+      { label: t('common.save'), primary: true, value: 'save',
+        before: async (root) => {
+          try {
+            const mib = Number($('#cacheLimit', root).value);
+            if (mib !== stats.limitMiB) await call('lib.cacheLimit', { mib });
+            app.settings.cacheMiB = mib;
+          } catch (err) { toastError(err); return false; }
+        } },
+    ],
+  });
+  if (choice === 'clear' && await confirmDialog(t('cache.confirm'), { ok: t('cache.clear'), danger: true })) {
+    await call('lib.clearCache');
+    toast(t('cache.cleared'), { type: 'ok' });
+  }
+}
+
 async function onSourceClick(e) {
+  if (e.target.closest('[data-cache]')) return cacheDialog().catch(toastError);
   const mode = e.target.closest('[data-mode]');
   if (mode) return lib.setMode?.(mode.dataset.mode);
   if (e.target.closest('[data-link]')) return linkFolder();
