@@ -1,7 +1,7 @@
 // Turning a whole design to another colour. Every colour keeps how light it
-// is (OKLab), so words stay as readable on their background as they were;
-// only the hue turns, all colours together, until the main one is the hue
-// asked for. White, black and greys stay.
+// is (OKLab), so words stay as readable on their background as they were.
+// The main colour gets the hue asked for and the others come close to it,
+// each on its own side, so the whole is one tone. White, black and greys stay.
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const gam = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -53,12 +53,17 @@ function share(l, page) {
   return Math.min(1, area / (page.w * page.h));
 }
 
-/** The hue seen most: colourful and large counts for more. null when all is grey. */
-function mainHue(background, layers, page) {
-  const bins = new Array(36).fill(0);
+/** The colour seen most, {C, h}: that of a coloured page, else colourful and large counts for more. null when all is grey. */
+function mainColour(background, layers, page) {
+  const paper = ['color', 'from'].map((key) => background[key]).find((v) => HEX.test(v || ''));
+  if (paper && toLch(paper).C >= 0.05) return toLch(paper);
+  const bins = new Array(36).fill(0), sum = new Array(36).fill(0);
   const add = (hex, weight) => {
     const { C, h } = toLch(hex);
-    if (C >= GREY) bins[Math.floor(h / 10) % 36] += C * weight;
+    if (C < GREY) return;
+    const i = Math.floor(h / 10) % 36;
+    bins[i] += C * weight;
+    sum[i] += weight;
   };
   for (const key of ['color', 'from', 'to']) if (HEX.test(background[key] || '')) add(background[key], key === 'color' ? 1 : 0.5);
   for (const l of layers) {
@@ -68,19 +73,22 @@ function mainHue(background, layers, page) {
   }
   const near = bins.map((v, i) => v + 0.7 * (bins[(i + 1) % 36] + bins[(i + 35) % 36]));
   const best = near.indexOf(Math.max(...near));
-  return near[best] > 0 ? best * 10 + 5 : null;
+  if (!(near[best] > 0)) return null;
+  return { h: best * 10 + 5, C: sum[best] ? bins[best] / sum[best] : 0.1 };
 }
 
 /** {background, layers} in the tone of `hex`; a grey one takes the colour out. */
 export function retone({ background, layers }, hex, page) {
   if (!HEX.test(hex)) return { background, layers };
-  const want = toLch(hex), from = mainHue(background, layers, page);
+  const want = toLch(hex), from = mainColour(background, layers, page);
   if (from === null) return { background, layers };
-  const turn = want.h - from;
+  // A soft tone (brown, sage) makes the colours softer, a strong one never stronger.
+  const soft = Math.min(1, Math.max(0.5, want.C / from.C));
+  const turned = (h) => (want.h + 35 * Math.tanh((((h - from.h + 540) % 360) - 180) / 70) + 360) % 360;
   const change = (c) => {
     const lch = toLch(c);
     if (want.C < GREY) return toHex({ ...lch, C: lch.C * 0.08 });
-    return lch.C < 0.004 ? c : toHex({ ...lch, h: (lch.h + turn + 360) % 360 });
+    return lch.C < 0.004 ? c : toHex({ ...lch, C: lch.C * soft, h: turned(lch.h) });
   };
   const all = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k !== 'text' && typeof v === 'string' && HEX.test(v) ? change(v) : v]));
   return { background: all(background), layers: layers.map(all) };

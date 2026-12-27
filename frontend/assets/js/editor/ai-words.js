@@ -86,6 +86,38 @@ export function versionsOf(reply) {
 
 // ── a design from a description ────────────────────────────────────────────
 
+/**
+ * A design's own text without its sample numbers, so none of them is taken
+ * for a real one: times, prices, phone numbers, addresses on the net. The
+ * numbers of a list stay.
+ */
+export function blankSample(text) {
+  return text.replace(/\S*@[\w.]+|www\.[\w.]+/g, '…')
+    .replace(/\d{1,2}\s*(?:[ap]\.m\.|noon)/g, '…')
+    .replace(/^(\d+\.)(?=\s)|[฿$]? ?\d[\dx.,:-]*(?: ?[–-] ?\d[\dx.,:-]*)?(?: \d{3} \d{4})?/gm, (all, item) => item || (all.startsWith(' ') ? ' …' : '…'))
+    .replace(/…(?:\s?[–-]\s?…)+/g, '…');
+}
+
+const arabic = (s) => String(s).replace(/[๐-๙]/g, (c) => c.charCodeAt(0) - 0x0e50).replace(/(\d),(?=\d{3})/g, '$1');
+const CLOCK = /(\d{1,2})[.:](\d{2})(?!\d)(?:\s*([ap])\.?m\b\.?)?|(\d{1,2})\s*(?:([ap])\.?m\b\.?|noon\b)/gi;
+/** Minutes past twelve o'clock, the same for 2 p.m. and 14.00. */
+const minutes = (h, m = 0) => (Number(h) % 12) * 60 + Number(m);
+
+/** Times, prices, percentages and phone numbers that `brief` does not give become "…". */
+export function onlyGiven(text, brief) {
+  const said = arabic(brief), digits = said.replace(/[\s-]/g, '');
+  const numbers = new Set((said.match(/\d+(?:\.\d+)?/g) || []).map(Number));
+  // A time in words ("บ่ายสอง", "half past six") cannot be compared: believed.
+  const inWords = /โมง|ทุ่ม|เที่ยง|บ่าย|ตี\s*(?:\d|หนึ่ง|สอง|สาม|สี่|ห้า)|เวลา\s*\d{1,2}(?![\d.:])|\bat \d{1,2}(?![\d.:])|noon|midnight|o['’]?clock|\bpast\b/i.test(said);
+  const times = new Set([...said.matchAll(CLOCK)].map((t) => minutes(t[1] ?? t[4], t[2])));
+  for (const r of said.matchAll(/(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*(?:น\.|น(?![ก-๙])|นาฬิกา|[ap]\.?m\b)/gi)) for (const h of [r[1], r[2]]) if (h) times.add(minutes(h));
+  const known = (n) => numbers.has(Number(n));
+  return text
+    .replace(/\d[\d -]{7,}\d/g, (all) => (digits.includes(all.replace(/[\s-]/g, '')) ? all : '…'))
+    .replace(CLOCK, (all, h, m, _, h2) => (inWords || times.has(minutes(h ?? h2, m)) || (m && said.includes(`${h}.${m}`)) ? all : '…'))
+    .replace(/([฿$]\s?)(\d[\d,.]*\d|\d)|(\d[\d,.]*\d|\d)(?=\s?(?:%|บาท|baht\b|\.-))/gi, (all, sign, a, b) => (known((a ?? b).replace(/,/g, '')) ? all : `${sign || ''}…`));
+}
+
 /** What a model needs to know of a design to choose it and fill it in. */
 function describe(design, name, lang, now) {
   const slots = design.draw({ say: (th) => th, year: '' }).flat().filter((p) => p.slot).length;
@@ -93,7 +125,8 @@ function describe(design, name, lang, now) {
     id: design.id, for: name, size: `${design.w}x${design.h} ${design.unit}`,
     background: Array.isArray(design.page) ? design.page.slice(0, 2).join(' to ') : design.page,
     ...(slots ? { pictures: slots } : {}),
-    texts: Object.fromEntries(textsOf(design, lang, now).map((s, i) => [i, s])),
+    // The year of a new-year card is the right one already.
+    texts: Object.fromEntries(textsOf(design, lang, now).map((s, i) => [i, design.id.startsWith('newyear') ? s : blankSample(s)])),
   });
 }
 
@@ -104,7 +137,7 @@ export function designPrompt({ brief, designs, nameOf, lang = 'th', now = new Da
     `The request: ${quoted(brief)}`,
     `Today is ${iso(now)}. Dates in Thai use the Buddhist era (Gregorian year + 543). A date without a year is the next one to come.`,
     '',
-    'The designs, one a line. "texts" are the texts on it now, by number; "pictures" is how many places for a picture it has.',
+    'The designs, one a line. "texts" are sample texts that show what goes where, by number; "pictures" is how many places for a picture it has.',
     ...designs.map((d) => describe(d, nameOf(d), lang, now)),
     '',
     'Answer with JSON and nothing else: {"design": "<id>", "texts": {"0": "...", "1": "..."}, "colour": "#rrggbb"}',
@@ -113,20 +146,21 @@ export function designPrompt({ brief, designs, nameOf, lang = 'th', now = new Da
     `- "texts": every text of that design, by its number, in ${lang === 'th' ? 'Thai' : 'English'} unless the request is in or asks for another language.`,
     '- Each text stays in its place: the same role, the same number of lines (\\n) and about the same length. The largest texts are short headings.',
     '- Use every name, date, time, place and price in the request exactly. Never make one up: where the design needs one that is not given, keep "…" there. For a line that does not apply at all, give "".',
+    '- Claims in the samples (free entry, open daily, take-away, join today) are not true of this request: leave them out unless the request says so.',
     `- ${DATES}`,
     '- "colour": only when the request names a colour or tone, the main colour to turn the design to; otherwise null.',
     '- No markdown and no emoji.',
   ].join('\n');
 }
 
-/** {design, texts, tone} from an answer, or null when it names none of `designs`. */
-export function designReply(reply, designs) {
+/** {design, texts, tone} from an answer to `brief`, or null when it names none of `designs`. */
+export function designReply(reply, designs, brief) {
   const r = findJson(reply);
   const design = designs.find((d) => d.id === r?.design) || (designs.length === 1 && r?.texts ? designs[0] : null);
   if (!design) return null;
   const texts = {};
   for (const [i, v] of Object.entries(r.texts && typeof r.texts === 'object' ? r.texts : {})) {
-    if (/^\d+$/.test(i) && typeof v === 'string') texts[i] = plain(v);
+    if (/^\d+$/.test(i) && typeof v === 'string') texts[i] = onlyGiven(plain(v), brief);
   }
   // Every text gone is a failed answer, not a wish.
   if (Object.values(texts).every((s) => !s)) return null;

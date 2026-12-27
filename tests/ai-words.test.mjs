@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { designPrompt, designReply, fillWeekdays, findJson, versionsOf, writePrompt, WRITE_MODES } from '../frontend/assets/js/editor/ai-words.js';
+import { blankSample, designPrompt, designReply, fillWeekdays, onlyGiven, findJson, versionsOf, writePrompt, WRITE_MODES } from '../frontend/assets/js/editor/ai-words.js';
 import { buildDesign, reflow, textsOf } from '../frontend/assets/js/editor/gallery.js';
 import { DESIGNS, typeOf } from '../frontend/assets/js/editor/gallery-pages.js';
 import { retone, toHex, toLch } from '../frontend/assets/js/editor/tone.js';
@@ -47,6 +47,36 @@ test('an answer is only taken for a design that was offered', () => {
   assert.equal(designReply('{"design":"ordination-3","texts":{"0":" "}}', offered), null);
   assert.equal(designReply('no', offered), null);
   assert.equal(designReply('{"design":"ordination-3","texts":{"0":"a"},"colour":"gold"}', offered).tone, '');
+});
+
+test('sample times, prices and numbers are not shown to the model', () => {
+  assert.equal(blankSample('แห่นาค 13.00 น. · อุปสมบท 14.00 น.\nณ วัด … จังหวัด …'), 'แห่นาค … น. · อุปสมบท … น.\nณ วัด … จังหวัด …');
+  assert.equal(blankSample('Open daily 9 a.m.–8 p.m. · Tel. 000 000 0000'), 'Open daily … · Tel. …');
+  assert.equal(blankSample('1.  First point\n2.  Second'), '1.  First point\n2.  Second');
+  for (const lang of ['th', 'en']) {
+    for (const d of DESIGNS.filter((x) => typeOf(x) !== 'newyear')) {
+      for (const s of textsOf(d, lang, now)) assert.doesNotMatch(blankSample(s).replace(/^\d+\.(?=\s)/gm, ''), /\d|@|www/, `${d.id}: ${s} → ${blankSample(s)}`);
+    }
+  }
+});
+
+test('times, prices and phone numbers nobody gave are left open', () => {
+  // The first real answer: the sample's times came back for a request without any.
+  const real = '{"design":"ordination-2","texts":{"1":"นาคสมชาย ใจดี","2":"วัน{weekday:2027-02-14}ที่ 14 กุมภาพันธ์ 2570","3":"แห่นาค 13.00 น. · อุปสมบท 14.00 น.\\nณ วัด … จังหวัด …"}}';
+  const brief = 'การ์ดเชิญงานบวช นาคสมชาย ใจดี วันที่ 14 กุมภาพันธ์ 2570 โทนเขียว';
+  assert.deepEqual(designReply(real, DESIGNS, brief).texts, { 1: 'นาคสมชาย ใจดี', 2: 'วันอาทิตย์ที่ 14 กุมภาพันธ์ 2570', 3: 'แห่นาค … น. · อุปสมบท … น.\nณ วัด … จังหวัด …' });
+  assert.match(designReply(real, DESIGNS, `${brief} แห่นาค 13.00 น. บวช 14.00 น.`).texts[3], /แห่นาค 13.00 น. · อุปสมบท 14.00 น./);
+  const same = (text, ask) => assert.equal(onlyGiven(text, ask), text, ask);
+  same('อุปสมบท 14.00 น.', 'งานบวช บ่ายสอง');
+  same('เวลา 14.00 น.', 'party at 2pm');
+  same('6:30 p.m.', 'dinner 18.30');
+  same('เวลา 10.00–18.00 น.', 'เปิด 10-18 น.');
+  same('เวลา ๑๐.๐๐ น.', 'เริ่ม ๑๐.๐๐ น.');
+  same('ลด 20% เหลือ ฿1,290 หรือ 99.50 บาท', 'ลด 20% เหลือ 1290 กับ 99.50 บาท');
+  same('โทร. 081-234-5678', 'โทร 0812345678');
+  same('Emma, 7th birthday, 14 February 2027', 'Emma turning seven');
+  assert.equal(onlyGiven('ลด 50% เหลือ 199 บาท ฿290 199.-', 'ลดราคา'), 'ลด …% เหลือ … บาท ฿… ….-');
+  assert.equal(onlyGiven('2 p.m. โทร. 02-123-4567', '14 February'), '… โทร. …');
 });
 
 test('words go to their own places in every design; the rest stays', () => {
@@ -102,6 +132,20 @@ test('every design turns to the colour asked for and stays as readable', () => {
       if (colours.length) assert.ok(colours.some((c) => hue(c.h, toLch(tone).h) < 25), `${d.id} ${tone}`);
     }
   }
+});
+
+test('a design comes out in one tone, a soft one for a soft colour', () => {
+  const off = (h, of) => Math.abs(((h - of + 540) % 360) - 180);
+  for (const d of DESIGNS) {
+    for (const tone of ['#654321', '#2e5a36', '#800080']) {
+      const { background, layers } = build(d, { tone });
+      const all = [background.color, background.from, background.to, ...layers.flatMap((l) => [l.fill, l.color, l.stroke])].filter((c) => /^#[0-9a-f]{6}$/i.test(c || '')).map(toLch);
+      for (const c of all) if (c.C > 0.05) assert.ok(off(c.h, toLch(tone).h) < 42, `${d.id} ${tone} ${c.h.toFixed(0)}`);
+    }
+  }
+  const page = toLch(build(byId('promo-3'), { tone: '#654321' }).background.from);
+  assert.ok(off(page.h, toLch('#654321').h) < 12); // so dark that rounding to #rrggbb moves it a little
+  assert.ok(toLch(build(byId('sale-1'), { tone: '#654321' }).background.color).C < 0.12);
 });
 
 test('a grey tone takes the colour out; no tone changes nothing', () => {

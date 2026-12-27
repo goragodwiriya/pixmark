@@ -123,8 +123,9 @@ async function designFromWords(type) {
   const designs = type === 'any' ? DESIGNS : DESIGNS.filter((d) => typeOf(d) === type);
   const before = doc.history[doc.index], label = t('ai.or-design');
   try {
-    const res = await askWords(designPrompt({ brief, designs, nameOf, lang }), label);
-    const made = designReply(res.text, designs);
+    const asked = brief;
+    const res = await askWords(designPrompt({ brief: asked, designs, nameOf, lang }), label);
+    const made = designReply(res.text, designs, asked);
     if (!made) throw new Error(t('design.ai_failed') + costText(res));
     // Something was changed while waiting: ask again before it goes.
     if (doc.open && doc.history[doc.index] !== before && isDirty() && !(await confirmDiscard())) return false;
