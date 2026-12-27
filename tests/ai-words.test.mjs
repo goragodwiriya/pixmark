@@ -79,6 +79,17 @@ test('times, prices and phone numbers nobody gave are left open', () => {
   assert.equal(onlyGiven('2 p.m. โทร. 02-123-4567', '14 February'), '… โทร. …');
 });
 
+test('a date the model left out next to its day of the week is put back', () => {
+  const texts = (t, brief = '') => designReply(JSON.stringify({ design: 'event-3', texts: t }), DESIGNS, brief).texts;
+  // A real answer: the day of the week was taken for the whole date.
+  assert.deepEqual(texts({ 0: 'ดนตรีในสวน', 1: '', 2: 'วัน{weekday:2027-03-06} เวลา 17:00 น.\nณ สวนสาธารณะตัวอย่าง' }, 'โปสเตอร์งานดนตรีในสวน วันเสาร์ที่ 6 มีนาคม 2570 เริ่มห้าโมงเย็น ที่สวนสาธารณะตัวอย่าง โทนน้ำเงิน'),
+    { 0: 'ดนตรีในสวน', 1: '', 2: 'วันเสาร์ที่ 6 มีนาคม 2570 เวลา 17:00 น.\nณ สวนสาธารณะตัวอย่าง' });
+  assert.equal(texts({ 0: '{weekday:2027-03-06} at 6 p.m.' }, '6 p.m.')[0], 'Saturday, 6 March 2027 at 6 p.m.');
+  assert.equal(texts({ 0: '{weekday:2027-03-06}\nRiverside' })[0], 'Saturday, 6 March 2027\nRiverside');
+  assert.equal(texts({ 0: 'วัน{weekday:2027-03-06}ที่ … เวลา … น.' })[0], 'วันเสาร์ที่ 6 มีนาคม 2570 เวลา … น.');
+  assert.deepEqual(texts({ 0: 'วัน{weekday:2027-03-06}', 1: '๖', 2: 'มีนาคม' }), { 0: 'วันเสาร์', 1: '๖', 2: 'มีนาคม' });
+});
+
 test('words go to their own places in every design; the rest stays', () => {
   for (const d of DESIGNS) {
     const own = textsOf(d, 'th', now);

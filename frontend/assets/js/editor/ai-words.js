@@ -28,7 +28,23 @@ export function findJson(reply, open = '{') {
   return null;
 }
 
-const DATES = 'If a day of the week is needed, never work it out yourself: write {weekday:YYYY-MM-DD} (Gregorian date) in its place, for example "{weekday:2027-02-14}", and the app puts the right day there.';
+const DATES = 'If a day of the week is needed, never work it out yourself: write {weekday:YYYY-MM-DD} (Gregorian date) in its place, for example "{weekday:2027-02-14}", and the app puts the name of the day there. It stands for that name only: write the date itself after it as well.';
+
+const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+/** The texts of a design with the date added after a day of the week when it is on none of them. */
+function withDates(texts) {
+  const rest = arabic(Object.values(texts).join('\n').replace(/\{weekday:[^}]*\}/g, ' ')).replace(CLOCK, ' ');
+  const added = new Set();
+  return Object.fromEntries(Object.entries(texts).map(([i, text]) => [i, text.replace(/(วัน)?\{weekday:\s*(\d{4})-(\d{2})-(\d{2})\s*\}(\s*ที่(?=\s*…))?(\s*…)?/g, (all, day, y, m, d) => {
+    const n = Number(d), month = Number(m) - 1;
+    if (!THAI_MONTHS[month] || added.has(`${m}-${d}`) || new RegExp(`(?<![\\d.:])0?${n}(?![\\d:]|\\.\\d)`).test(rest)) return all;
+    added.add(`${m}-${d}`);
+    const token = `${day || ''}{weekday:${y}-${m}-${d}}`;
+    return day || /[\u0E00-\u0E7F]/.test(text) ? `${token}ที่ ${n} ${THAI_MONTHS[month]} ${Number(y) + 543}`
+      : `${token}, ${n} ${new Date(2000, month, 1).toLocaleString('en', { month: 'long' })} ${y}`;
+  })]));
+}
 
 /** {weekday:2027-02-14} → วันอาทิตย์ / Sunday, by the language of the words around it. */
 export function fillWeekdays(text) {
@@ -158,10 +174,9 @@ export function designReply(reply, designs, brief) {
   const r = findJson(reply);
   const design = designs.find((d) => d.id === r?.design) || (designs.length === 1 && r?.texts ? designs[0] : null);
   if (!design) return null;
-  const texts = {};
-  for (const [i, v] of Object.entries(r.texts && typeof r.texts === 'object' ? r.texts : {})) {
-    if (/^\d+$/.test(i) && typeof v === 'string') texts[i] = onlyGiven(plain(v), brief);
-  }
+  const words = Object.entries(r.texts && typeof r.texts === 'object' ? r.texts : {}).filter(([i, v]) => /^\d+$/.test(i) && typeof v === 'string');
+  const texts = withDates(Object.fromEntries(words));
+  for (const i of Object.keys(texts)) texts[i] = onlyGiven(plain(texts[i]), brief);
   // Every text gone is a failed answer, not a wish.
   if (Object.values(texts).every((s) => !s)) return null;
   const colour = r.colour ?? r.color;
