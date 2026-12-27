@@ -4,17 +4,22 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Pixmark</name>
-  <summary>Sign, stamp and edit pictures from your own folders</summary>
-  <summary xml:lang="th">ลงชื่อ ประทับตรา และแต่งรูป จากโฟลเดอร์ที่เก็บรูปอยู่แล้ว</summary>
+  <summary>Edit pictures, design cards and sign documents</summary>
+  <summary xml:lang="th">แต่งรูป ออกแบบการ์ด และลงชื่อเอกสาร</summary>
   <description>
     <p>
-      Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
-      pictures. It crops, turns and resizes them, adjusts light and colour,
-      applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF.
+      Pixmark crops, turns and resizes pictures, adjusts light and colour,
+      applies filters and effects, adds text, shapes, notes and watermarks,
+      and saves PNG, JPG, WebP, AVIF or PDF.
     </p>
     <p>
-      Design a card, poster or social media picture on an empty page of any
-      size, and keep it as a work file whose layers stay editable.
+      Design a card, poster or social media picture from one of 60 ready-made
+      designs or an empty page of any size, and keep it as a work file whose
+      layers stay editable.
+    </p>
+    <p>
+      Sign documents and certify copies with stamps that hold your text,
+      signature and the date.
     </p>
     <p>
       Pixmark opens originals in their own folders and caches thumbnails locally.

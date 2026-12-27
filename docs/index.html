@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixmark — รับรองสำเนาบัตรและแต่งรูป ในเครื่องของคุณ</title>
-<meta name="description" content="Pixmark โปรแกรมรับรองสำเนาบัตร ใส่ลายเซ็น และแต่งรูปบนเดสก์ท็อป ฟรีและโอเพนซอร์ส · A desktop app to certify ID copies, sign and edit pictures. Free and open source.">
+<title>Pixmark — แต่งรูป ออกแบบการ์ด และลงชื่อเอกสาร ในเครื่องของคุณ</title>
+<meta name="description" content="Pixmark โปรแกรมแต่งรูป ออกแบบการ์ดและโปสเตอร์จากแม่แบบ 60 แบบ ใส่ลายเซ็นและรับรองสำเนาบัตร ฟรีและโอเพนซอร์ส · A free, open-source desktop app to edit pictures, design cards and posters, and sign documents.">
 <meta name="theme-color" content="#0f1116" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f6f7fa" media="(prefers-color-scheme: light)">
 <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="canonical" href="https://goragodwiriya.github.io/pixmark/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pixmark — รับรองสำเนาบัตรเสร็จในคลิกเดียว">
-<meta property="og:description" content="วาง “สำเนาถูกต้อง” ลายเซ็น และวันที่ด้วยตรายางที่บันทึกไว้ พร้อมเครื่องมือแต่งรูปครบชุด รูปอยู่ในเครื่องคุณ ฟรีและโอเพนซอร์ส">
+<meta property="og:title" content="Pixmark — แต่งรูป ออกแบบการ์ด จบในโปรแกรมเดียว">
+<meta property="og:description" content="แต่งรูปได้ครบ เริ่มการ์ดและโปสเตอร์จากแม่แบบ 60 แบบ ใส่ลายเซ็นและตรายางได้ รูปอยู่ในเครื่องคุณ ฟรีและโอเพนซอร์ส">
 <meta property="og:url" content="https://goragodwiriya.github.io/pixmark/">
 <meta property="og:image" content="https://goragodwiriya.github.io/pixmark/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -182,6 +182,7 @@ section.alt { background: var(--bg-2); border-top: 1px solid var(--line); border
 .feature .shot { margin: 0; border-radius: 12px; }
 .ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .ticks li { display: flex; gap: 12px; color: var(--text); }
+.ticks code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; }
 .ticks svg { color: var(--ok); margin-top: 4px; }
 
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -250,7 +251,6 @@ footer a { color: var(--muted); }
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M9 3h6l-1 7h4a2 2 0 0 1 2 2v3H4v-3a2 2 0 0 1 2-2h4z"/><path d="M5 19h14"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 21c3-1 4.5-4 6-4s1 3 3 3 3-5 5-5 2 2 4 2"/><path d="m14 3 4 4-8 8H6v-4z"/></symbol>
@@ -280,7 +280,9 @@ footer a { color: var(--muted); }
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/app-icon.svg" alt="" width="32" height="32"> Pixmark</a>
     <nav aria-label="Sections">
-      <a href="#features"><span data-l="th">ความสามารถ</span><span data-l="en">Features</span></a>
+      <a href="#features"><span data-l="th">แต่งรูป</span><span data-l="en">Edit</span></a>
+      <a href="#design"><span data-l="th">ออกแบบ</span><span data-l="en">Design</span></a>
+      <a href="#sign"><span data-l="th">ลงชื่อ</span><span data-l="en">Sign</span></a>
       <a href="#privacy"><span data-l="th">ความเป็นส่วนตัว</span><span data-l="en">Privacy</span></a>
       <a href="#install"><span data-l="th">ติดตั้ง</span><span data-l="en">Install</span></a>
     </nav>
@@ -305,14 +307,14 @@ footer a { color: var(--muted); }
           <span data-l="en">Free · Open source · Linux and Windows</span>
         </span>
         <h1>
-          <span data-l="th">รับรองสำเนาบัตร<br><em>เสร็จในคลิกเดียว</em></span>
-          <span data-l="en">Certify an ID copy<br><em>in one click</em></span>
+          <span data-l="th">แต่งรูป ออกแบบการ์ด<br><em>จบในโปรแกรมเดียว</em></span>
+          <span data-l="en">Edit pictures, design cards<br><em>in one app</em></span>
         </h1>
         <p class="lead">
-          <span data-l="th">Pixmark วาง “สำเนาถูกต้อง” ลายเซ็น และวันที่ลงบนรูปด้วยตรายางที่บันทึกไว้ แล้วบันทึกเป็นไฟล์ใหม่ข้างไฟล์เดิม
-            มีเครื่องมือแต่งรูปครบชุด และรูปของคุณยังอยู่ในโฟลเดอร์เดิม ไม่ถูกคัดลอกไปเก็บที่อื่น</span>
-          <span data-l="en">Pixmark puts “certified true copy”, your signature and today’s date on a picture with a stamp you saved,
-            then writes a new file next to the original. It is a full photo editor too, and your pictures stay in their own folders.</span>
+          <span data-l="th">แต่งรูปได้ครบ เริ่มการ์ดและโปสเตอร์จากแม่แบบ 60 แบบ ใส่ลายเซ็นและตรายางได้
+            ไม่ต้องสมัครบัญชี และรูปของคุณยังอยู่ในโฟลเดอร์เดิมบนเครื่องคุณ</span>
+          <span data-l="en">A full photo editor, 60 ready-made designs for cards and posters, and stamps for your signature.
+            There is no account to create, and your pictures stay in their own folders on your computer.</span>
         </p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/goragodwiriya/pixmark/releases/latest">
@@ -339,58 +341,22 @@ footer a { color: var(--muted); }
         <picture data-l="th">
           <source srcset="assets/shots/light-th.webp" media="(prefers-color-scheme: light)">
           <img src="assets/shots/hero-th.webp" width="1920" height="1200" loading="lazy" decoding="async"
-            alt="หน้าจอ Pixmark: บัตรสมาชิกตัวอย่างที่ประทับ “สำเนาถูกต้อง” ลายเซ็น และวันที่ด้วยตรายางในคลิกเดียว คลังรูปอยู่ทางซ้าย แผงตรายางอยู่ทางขวา">
+            alt="หน้าจอ Pixmark: โปสเตอร์นิทรรศการจากแม่แบบ ใส่รูปภูเขายามเย็นในช่องรูปทรงซุ้มโค้ง คลังรูปอยู่ทางซ้าย แผงรูปอยู่ทางขวา">
         </picture>
         <picture data-l="en">
           <source srcset="assets/shots/light-en.webp" media="(prefers-color-scheme: light)">
           <img src="assets/shots/hero-en.webp" width="1920" height="1200" loading="lazy" decoding="async"
-            alt="Pixmark: a sample member card stamped with “certified true copy”, a signature and the date in one click; the library is on the left and the stamps panel on the right">
+            alt="Pixmark: an exhibition poster made from a ready-made design, with a mountain sunset in its arched picture slot; the library is on the left and the picture panel on the right">
         </picture>
       </div>
     </div>
   </div>
   <div class="hero-fade"></div>
 
-  <section aria-labelledby="how">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker"><span data-l="th">งานหลัก</span><span data-l="en">The main job</span></span>
-        <h2 id="how"><span data-l="th">รับรองสำเนาใน 3 ขั้นตอน</span><span data-l="en">Certify a copy in three steps</span></h2>
-        <p>
-          <span data-l="th">ตั้งค่าครั้งเดียว ครั้งต่อไปเปิดรูปบัตร กดตรายาง แล้วบันทึก</span>
-          <span data-l="en">Set it up once. After that: open the card, press the stamp, save.</span>
-        </p>
-      </div>
-      <ol class="steps">
-        <li>
-          <h3><span data-l="th">เชื่อมโฟลเดอร์</span><span data-l="en">Link your folders</span></h3>
-          <p>
-            <span data-l="th">เลือกโฟลเดอร์ที่มีรูปบัตรและรูปลายเซ็น คลังรูปอ่านไฟล์จากที่นั่นโดยตรง และอัปเดตเองเมื่อไฟล์เปลี่ยน</span>
-            <span data-l="en">Pick the folders that hold your card photos and signatures. The library reads the files where they are and updates when they change.</span>
-          </p>
-        </li>
-        <li>
-          <h3><span data-l="th">กดใช้ตรายาง</span><span data-l="en">Apply your stamp</span></h3>
-          <p>
-            <span data-l="th">ข้อความ ลายเซ็น และวันที่ลงตำแหน่งเดิมทุกครั้ง ปรับตามขนาดรูปให้เอง ถ้าต้องการก็ลากปรับได้</span>
-            <span data-l="en">The text, signature and date land where you put them last time, scaled to the picture. Drag them if you need to.</span>
-          </p>
-        </li>
-        <li>
-          <h3><span data-l="th">บันทึก</span><span data-l="en">Save</span></h3>
-          <p>
-            <span data-l="th">ได้ไฟล์ใหม่ข้างต้นฉบับ เช่น <code>card-signed.jpg</code> หรือ PDF ที่วางบัตรบนหน้า A4 แบบถ่ายเอกสาร ต้นฉบับไม่ถูกเขียนทับ</span>
-            <span data-l="en">You get a new file next to the original, such as <code>card-signed.jpg</code>, or a PDF with the card on an A4 page like a photocopy. The original is never overwritten.</span>
-          </p>
-        </li>
-      </ol>
-    </div>
-  </section>
-
   <section class="alt" id="features" aria-labelledby="features-title">
     <div class="wrap">
       <div class="head">
-        <span class="kicker"><span data-l="th">ความสามารถ</span><span data-l="en">Features</span></span>
+        <span class="kicker"><span data-l="th">แต่งรูป</span><span data-l="en">Edit</span></span>
         <h2 id="features-title"><span data-l="th">โปรแกรมแต่งรูปที่ใช้ได้ทุกวัน</span><span data-l="en">A photo editor for every day</span></h2>
         <p>
           <span data-l="th">รวมเครื่องมือที่ใช้บ่อยไว้ในหน้าต่างเดียว ทุกขั้นย้อนกลับได้</span>
@@ -478,17 +444,95 @@ footer a { color: var(--muted); }
     </div>
   </section>
 
+  <section id="design" aria-labelledby="design-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker"><span data-l="th">ออกแบบ</span><span data-l="en">Design</span></span>
+        <h2 id="design-title"><span data-l="th">การ์ดและโปสเตอร์ เริ่มจากแม่แบบ</span><span data-l="en">Cards and posters from ready-made designs</span></h2>
+        <p>
+          <span data-l="th">เลือกแบบ เปลี่ยนข้อความ ใส่รูป แล้วพิมพ์หรือโพสต์ได้เลย</span>
+          <span data-l="en">Pick a design, change the words, add your picture, then print or post it.</span>
+        </p>
+      </div>
+      <div class="feature">
+        <div class="copy">
+          <h3><span data-l="th">60 แบบ แก้ได้ทุกชิ้น</span><span data-l="en">60 designs, every piece editable</span></h3>
+          <ul class="ticks">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+              <span><span data-l="th">การ์ดวันเกิด ขอบคุณ ปีใหม่ แต่งงาน งานบวช และงานศพ</span>
+              <span data-l="en">Cards for birthdays, thanks, New Year, weddings, ordinations and funerals</span></span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+              <span><span data-l="th">นามบัตร ใบปลิว ประกาศ เกียรติบัตร เมนูอาหาร โปสเตอร์ โพสต์ และสตอรี</span>
+              <span data-l="en">Business cards, flyers, notices, certificates, menus, posters, posts and stories</span></span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+              <span><span data-l="th">ลากรูปมาวางในช่อง รูปเต็มช่องโดยไม่บิดเบี้ยว และเพิ่มลายประดับได้ 21 แบบ</span>
+              <span data-l="en">Drop a picture on a slot and it fills it without being squeezed; add any of 21 ornaments</span></span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+              <span><span data-l="th">หรือเริ่มจากหน้าเปล่าขนาดจริง จัดกลุ่ม จัดแนว และเว้นระยะหลายชิ้นพร้อมกัน</span>
+              <span data-l="en">Or start from an empty page in real sizes; group, align and space out several pieces at once</span></span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+              <span><span data-l="th">เก็บเป็นไฟล์งาน <code>.pixmark</code> ไว้แก้ต่อ ส่งออกเป็นรูปหรือ PDF ขนาดจริง</span>
+              <span data-l="en">Keep an editable <code>.pixmark</code> work file; export a picture or a PDF at its real size</span></span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img data-l="th" src="assets/shots/designs-th.webp" width="1920" height="1200" loading="lazy" decoding="async"
+            alt="หน้าต่างสร้างงานออกแบบ: แม่แบบการ์ดวันเกิด การ์ดขอบคุณ และการ์ดปีใหม่ เลือกดูเฉพาะการ์ด งานพิมพ์ หรือโพสต์และสตอรีได้">
+          <img data-l="en" src="assets/shots/designs-en.webp" width="1920" height="1200" loading="lazy" decoding="async"
+            alt="The New design window: ready-made birthday, thank-you and New Year cards, with tabs for cards, print, and posts and stories">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="sign" aria-labelledby="how">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker"><span data-l="th">ลงชื่อและประทับตรา</span><span data-l="en">Sign and stamp</span></span>
+        <h2 id="how"><span data-l="th">รับรองสำเนาบัตรใน 3 ขั้นตอน</span><span data-l="en">Certify an ID copy in three steps</span></h2>
+        <p>
+          <span data-l="th">ตั้งค่าครั้งเดียว ครั้งต่อไปเปิดรูปบัตร กดตรายาง แล้วบันทึก</span>
+          <span data-l="en">Set it up once. After that: open the card, press the stamp, save.</span>
+        </p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3><span data-l="th">เชื่อมโฟลเดอร์</span><span data-l="en">Link your folders</span></h3>
+          <p>
+            <span data-l="th">เลือกโฟลเดอร์ที่มีรูปบัตรและรูปลายเซ็น คลังรูปอ่านไฟล์จากที่นั่นโดยตรง และอัปเดตเองเมื่อไฟล์เปลี่ยน</span>
+            <span data-l="en">Pick the folders that hold your card photos and signatures. The library reads the files where they are and updates when they change.</span>
+          </p>
+        </li>
+        <li>
+          <h3><span data-l="th">กดใช้ตรายาง</span><span data-l="en">Apply your stamp</span></h3>
+          <p>
+            <span data-l="th">ข้อความ ลายเซ็น และวันที่ลงตำแหน่งเดิมทุกครั้ง ปรับตามขนาดรูปให้เอง ถ้าต้องการก็ลากปรับได้</span>
+            <span data-l="en">The text, signature and date land where you put them last time, scaled to the picture. Drag them if you need to.</span>
+          </p>
+        </li>
+        <li>
+          <h3><span data-l="th">บันทึก</span><span data-l="en">Save</span></h3>
+          <p>
+            <span data-l="th">ได้ไฟล์ใหม่ข้างต้นฉบับ เช่น <code>card-signed.jpg</code> หรือ PDF ที่วางบัตรบนหน้า A4 แบบถ่ายเอกสาร ต้นฉบับไม่ถูกเขียนทับ</span>
+            <span data-l="en">You get a new file next to the original, such as <code>card-signed.jpg</code>, or a PDF with the card on an A4 page like a photocopy. The original is never overwritten.</span>
+          </p>
+        </li>
+      </ol>
+      <div class="shot">
+        <img data-l="th" src="assets/shots/stamp-th.webp" width="1920" height="1200" loading="lazy" decoding="async"
+          alt="หน้าจอ Pixmark: บัตรสมาชิกตัวอย่างที่ประทับ “สำเนาถูกต้อง” ลายเซ็น และวันที่ด้วยตรายางในคลิกเดียว คลังรูปอยู่ทางซ้าย แผงตรายางอยู่ทางขวา">
+        <img data-l="en" src="assets/shots/stamp-en.webp" width="1920" height="1200" loading="lazy" decoding="async"
+          alt="Pixmark: a sample member card stamped with “certified true copy”, a signature and the date in one click; the library is on the left and the stamps panel on the right">
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="more">
     <div class="wrap">
       <div class="head">
         <h2 id="more"><span data-l="th">และอีกหลายอย่าง</span><span data-l="en">And plenty more</span></h2>
       </div>
       <div class="grid">
-        <div class="card">
-          <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
-          <h3><span data-l="th">ออกแบบการ์ดและโปสเตอร์</span><span data-l="en">Cards and posters</span></h3>
-          <p><span data-l="th">แม่แบบสำเร็จรูป 60 แบบพร้อมช่องใส่รูปและลายประดับ หรือเริ่มจากหน้าเปล่าขนาดจริง จัดกลุ่มและจัดแนวหลายชิ้นพร้อมกัน เก็บเป็นไฟล์งานไว้แก้ต่อ ส่งออกเป็นรูปหรือ PDF</span><span data-l="en">60 ready-made designs with picture slots and ornaments, or an empty page in real sizes; group and align what you put on it, keep an editable work file, export a picture or PDF</span></p>
-        </div>
         <div class="card">
           <svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg>
           <h3><span data-l="th">ปิดบังข้อมูล</span><span data-l="en">Redact</span></h3>
@@ -539,8 +583,8 @@ footer a { color: var(--muted); }
         <span class="kicker"><span data-l="th">ความเป็นส่วนตัว</span><span data-l="en">Privacy</span></span>
         <h2 id="privacy-title"><span data-l="th">รูปของคุณอยู่ในเครื่องคุณ</span><span data-l="en">Your pictures stay on your computer</span></h2>
         <p>
-          <span data-l="th">สำเนาบัตรเป็นข้อมูลส่วนตัว Pixmark จึงทำงานในเครื่องเป็นหลัก</span>
-          <span data-l="en">ID copies are personal, so Pixmark does its work on your computer.</span>
+          <span data-l="th">รูปครอบครัว เอกสาร และสำเนาบัตรเป็นเรื่องส่วนตัว Pixmark จึงทำงานในเครื่องเป็นหลัก</span>
+          <span data-l="en">Family pictures, documents and ID copies are personal, so Pixmark does its work on your computer.</span>
         </p>
       </div>
       <div class="privacy">
@@ -645,8 +689,8 @@ make install-user</code></pre>
 <script>
 (function () {
   var titles = {
-    th: 'Pixmark — รับรองสำเนาบัตรและแต่งรูป ในเครื่องของคุณ',
-    en: 'Pixmark — certify ID copies and edit pictures on your computer'
+    th: 'Pixmark — แต่งรูป ออกแบบการ์ด และลงชื่อเอกสาร ในเครื่องของคุณ',
+    en: 'Pixmark — edit pictures, design cards and sign documents on your computer'
   };
   var html = document.documentElement;
   function apply(l) {

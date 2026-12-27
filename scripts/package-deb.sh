@@ -61,12 +61,14 @@ Depends: $deps
 Recommends: gstreamer1.0-plugins-good, sane-utils
 Section: graphics
 Priority: optional
-Description: sign, stamp and edit pictures from your own folders
- Pixmark puts text, signatures, stamps, shapes, notes and watermarks on
- pictures. It crops, turns and resizes them, adjusts light and colour,
- applies filters and effects, and saves PNG, JPG, WebP, AVIF or PDF,
- one file at a time or many at once. Cards and posters can be designed on
- an empty page and kept as .pixmark work files, layers and all.
+Description: edit pictures, design cards and posters, and sign documents
+ Pixmark crops, turns and resizes pictures, adjusts light and colour,
+ applies filters and effects, adds text, shapes, notes and watermarks, and
+ saves PNG, JPG, WebP, AVIF or PDF, one file at a time or many at once.
+ .
+ Cards and posters start from 60 ready-made designs or an empty page and are
+ kept as .pixmark work files, layers and all. Stamps hold your text,
+ signature and the date, to sign documents and certify copies.
  .
  Pixmark opens originals in their own folders and caches thumbnails locally.
 CONTROL
