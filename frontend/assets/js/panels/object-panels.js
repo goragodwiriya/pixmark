@@ -19,6 +19,7 @@ import { ART_KINDS, artSvg, isArt } from '../editor/art.js';
 import { ensureFont, fontOptionsHtml, loadGoogleFont, GOOGLE_FONTS } from '../fonts.js';
 import { openSignatureDialog } from '../dialogs/signature.js';
 import { pickImages, pickForSlot } from '../editor/open.js';
+import { runPlugin } from '../editor/plugins.js';
 import { promptDialog } from '../ui.js';
 
 /** Line styles as pictures: the names are long and wrap in a narrow row. */
@@ -92,6 +93,7 @@ registerPanel({
           { act: 'date', arg: 'num', text: thaiDate('num') },
         ] },
         { type: 'hint', text: 'text.add_hint', when: () => !whenLayer('text')() },
+        { type: 'buttons', items: [{ act: 'write', text: 'ai.or-write', icon: 'sparkle' }] },
         { type: 'text', key: 'text', multiline: true, when: whenLayer('text') },
         { type: 'select', key: 'font', label: 'props.font', options: () => fontOptionsHtml(), when: whenLayer('text') },
         { type: 'number', key: 'size', label: 'props.font_size', min: 4, max: 4000, unit: 'px', when: whenLayer('text') },
@@ -129,6 +131,7 @@ registerPanel({
     },
   ], textSource, async (act, el, arg) => {
     if (act === 'add') return addText();
+    if (act === 'write') return runPlugin('or-write').catch(toastError);
     if (act === 'date') {
       const l = selected();
       if (l?.type === 'text') {
@@ -186,6 +189,13 @@ registerPanel({
       ],
     },
     {
+      title: 'ai.or.panel', icon: 'sparkle', cls: 'only-layer', fields: [
+        { type: 'buttons', items: [{ act: 'ai:remove-bg', text: 'ai.or.cut', icon: 'magic' }, { act: 'ai:or-edit', text: 'ai.or-edit', icon: 'pen' }, { act: 'ai:object', text: 'ai.object', icon: 'eraser' }], when: isPicture },
+        { type: 'buttons', items: [{ act: 'ai:or-generate', text: 'ai.or-generate', icon: 'image' }], when: isSlot },
+        { type: 'hint', text: 'ai.or.panel_hint', when: () => isPicture() || isSlot() },
+      ],
+    },
+    {
       title: 'sig.title', icon: 'pen', cls: 'only-layer', fields: [
         { type: 'hint', text: 'sig.hint', when: isPicture },
         { type: 'buttons', items: [{ act: 'clean', text: 'sig.open', icon: 'pen' }], when: isPicture },
@@ -202,6 +212,7 @@ registerPanel({
   ], imageSource, async (act) => {
     const l = selected();
     try {
+      if (act.startsWith('ai:')) { await runPlugin(act.slice(3)); return; }
       switch (act) {
         case 'pick': await pickImages(); return;
         case 'fill': if (l) await pickForSlot(l.id); return;

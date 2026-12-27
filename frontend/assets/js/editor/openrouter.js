@@ -1,20 +1,24 @@
 // OpenRouter tools in the AI panel: cut out the subject, colourise, restore,
 // retouch faces, replace the sky, remove an object, edit by instruction,
-// make a picture from words, read the text in a picture.
+// make a picture from words, read the text in a picture. They work on the
+// selected picture (one on a card, say), or on the open picture when none is
+// selected. Two more work with words: writing a text (dialogs/ai-text.js) and
+// filling in a ready-made design (dialogs/new-design.js).
 //
 // They are plugins of the "openrouter" group. The API key and the requests
 // live on the Go side (ai.or.*); this side picks what to send and what to do
 // with the answer. Nothing leaves the computer until the user has agreed to it
-// in the settings dialog.
+// in the settings dialog: to pictures and to words, each on its own.
 
 import { app, call } from '../api.js';
 import { t } from '../i18n.js';
 import { $, icon, modal, toast, promptDialog } from '../ui.js';
-import { escapeHtml } from '../util.js';
-import { doc, addLayer } from './doc.js';
+import { base64ToBlob, canvasToBlob, escapeHtml } from '../util.js';
+import { doc, addLayer, commit, events, getLayer, selected } from './doc.js';
+import { blobSrc, loadImage as loadLayerImage, releaseBlobs } from './images.js';
 import { renderPicture } from './preview.js';
 import { makeCanvas } from './develop.js';
-import { newTextLayer, placeImage } from './actions.js';
+import { fillSlot, newTextLayer, placeImage } from './actions.js';
 import { openCanvas } from './open.js';
 import { registerPlugin, pluginContext, pluginEvents } from './plugins.js';
 
@@ -30,7 +34,8 @@ export async function orStatus(force = false) {
   return status;
 }
 
-export const orReady = (s = status) => !!(s && s.hasKey && s.consent);
+/** Set up, and agreed to send this: 'consent' (pictures) or 'consentText' (words). */
+export const orReady = (s = status, what = 'consent') => !!(s && s.hasKey && s[what]);
 
 function openLink(url) {
   if (app.mode === 'serve') window.open(url, '_blank', 'noopener');
@@ -72,7 +77,8 @@ export async function openSettings() {
     <div class="row stack"><label for="orCutout">${escapeHtml(t('ai.or.cutout_model'))}</label><select id="orCutout"></select></div>
     <div class="row stack"><label for="orText">${escapeHtml(t('ai.or.text_model'))}</label><select id="orText"></select></div>
     <div class="or-privacy">${icon('shield')}<p>${escapeHtml(t('ai.or.privacy'))}</p></div>
-    <label class="row toggle"><input type="checkbox" id="orConsent" ${st.consent ? 'checked' : ''}><span>${escapeHtml(t('ai.or.consent'))}</span></label>`;
+    <label class="row toggle"><input type="checkbox" id="orConsent" ${st.consent ? 'checked' : ''}><span>${escapeHtml(t('ai.or.consent'))}</span></label>
+    <label class="row toggle"><input type="checkbox" id="orConsentText" ${st.consentText ? 'checked' : ''}><span>${escapeHtml(t('ai.or.consent_text'))}</span></label>`;
 
   const save = async (root, extra = {}) => {
     const key = $('#orKey', root).value.trim();
@@ -82,6 +88,7 @@ export async function openSettings() {
       cutoutModel: $('#orCutout', root).value,
       textModel: $('#orText', root).value,
       consent: $('#orConsent', root).checked,
+      consentText: $('#orConsentText', root).checked,
       ...extra,
     });
     const field = $('#orKey', root);
@@ -140,12 +147,12 @@ export async function openSettings() {
 }
 
 /** Settings first when the key or the consent is missing. */
-async function ensureReady() {
+export async function ensureReady(what = 'consent') {
   const st = await orStatus(true);
-  if (orReady(st)) return true;
-  toast(t(st.hasKey ? 'ai.or.need_consent' : 'ai.or.need_key'), { ms: 5000 });
+  if (orReady(st, what)) return true;
+  toast(t(!st.hasKey ? 'ai.or.need_key' : what === 'consent' ? 'ai.or.need_consent' : 'ai.or.need_consent_text'), { ms: 5000 });
   if (!(await openSettings())) return false;
-  return orReady(await orStatus(true));
+  return orReady(await orStatus(true), what);
 }
 
 // ── pictures in and out ────────────────────────────────────────────────────
@@ -181,14 +188,68 @@ async function imageModel(id) {
   }
 }
 
-/** The picture as it looks (without layers), at most 2048 px on its long side. */
-async function pictureData({ minEdge = 256, maxLong = 2048, mime = 'image/jpeg' } = {}) {
-  const long = Math.max(doc.width, doc.height), short = Math.min(doc.width, doc.height);
-  let scale = Math.min(1, maxLong / long);
-  if (short * scale < minEdge) scale = minEdge / short;
-  const canvas = await renderPicture({ scale, layers: [], background: mime === 'image/jpeg' ? '#ffffff' : null });
+/** Smaller for sending: at most 2048 px on the long side, at least 256 on the short one. */
+function sendScale(w, h, { minEdge = 256, maxLong = 2048 } = {}) {
+  const scale = Math.min(1, maxLong / Math.max(w, h));
+  return Math.min(w, h) * scale < minEdge ? minEdge / Math.min(w, h) : scale;
+}
+
+function encoded(canvas, mime) {
   const url = canvas.toDataURL(mime, 0.92);
   return { image: url.slice(url.indexOf(',') + 1), mime: url.slice(5, url.indexOf(';')) };
+}
+
+/** The picture as it looks (without layers). */
+async function pictureData(mime = 'image/jpeg') {
+  const scale = sendScale(doc.width, doc.height);
+  return encoded(await renderPicture({ scale, layers: [], background: mime === 'image/jpeg' ? '#ffffff' : null }), mime);
+}
+
+/** Is anything see-through (half) or everything ('all')? '' when it is solid. */
+function seeThrough(pic, w, h) {
+  const c = makeCanvas(64, 64), ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(pic, 0, 0, w, h, 0, 0, 64, 64);
+  const d = ctx.getImageData(0, 0, 64, 64).data;
+  let clear = 0, some = 0;
+  for (let i = 3; i < d.length; i += 4) { if (d[i] < 250) some++; if (!d[i]) clear++; }
+  return clear === 64 * 64 ? 'all' : some ? 'half' : '';
+}
+
+/** A design's own page is empty: there is no picture in it to work on. */
+const blankPage = () => seeThrough(doc.base, doc.width, doc.height) === 'all';
+
+const turned = (canvas, l) => {
+  if (!l.flipX && !l.flipY) return canvas;
+  const out = makeCanvas(canvas.width, canvas.height), ctx = out.getContext('2d');
+  ctx.translate(l.flipX ? out.width : 0, l.flipY ? out.height : 0);
+  ctx.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
+  ctx.drawImage(canvas, 0, 0);
+  return out;
+};
+
+/** The whole picture of a layer, the way round it is seen ("the man on the left"). */
+async function layerCanvas(l) {
+  const img = await loadLayerImage(l.src, l.v);
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = sendScale(w, h);
+  const c = makeCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return turned(c, l);
+}
+
+function onWhite(canvas) {
+  const out = makeCanvas(canvas.width, canvas.height), ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(canvas, 0, 0);
+  return out;
+}
+
+/** The selected picture layer that has a picture, or null: then the open picture is worked on. */
+export function pictureLayer() {
+  const l = selected();
+  return l?.type === 'image' && l.src ? l : null;
 }
 
 function loadImage(src) {
@@ -211,6 +272,24 @@ function toPictureSize(img, W, H) {
   return out;
 }
 
+/** Put a changed picture in the place of a layer's own. False when the layer is gone or has another picture by now. */
+async function replaceLayerPicture(id, before, canvas, label, { cutout = false } = {}) {
+  const l0 = getLayer(id);
+  if (!l0) return false;
+  const pic = turned(canvas, l0);
+  const png = cutout || !!seeThrough(pic, pic.width, pic.height);
+  const src = blobSrc(await canvasToBlob(pic, png ? 'image/png' : 'image/jpeg', 0.95));
+  await loadLayerImage(src);
+  const l = getLayer(id);
+  if (!l || l.src !== before) { releaseBlobs([src]); return false; }
+  Object.assign(l, { src, v: 0, natW: pic.width, natH: pic.height });
+  // "Multiply" was there to drop white paper; on a cut-out it would only darken.
+  if (cutout && l.blend === 'multiply') l.blend = 'normal';
+  commit(label);
+  events.emit('select');
+  return true;
+}
+
 /** A toast that counts the seconds while a request runs. */
 function working(label) {
   const t0 = Date.now();
@@ -220,7 +299,7 @@ function working(label) {
   return () => { clearInterval(timer); el.remove(); };
 }
 
-const costText = (r) => (typeof r?.cost === 'number' ? ` · $${r.cost.toFixed(r.cost < 0.01 ? 4 : 2)}` : '');
+export const costText = (r) => (typeof r?.cost === 'number' ? ` · $${r.cost.toFixed(r.cost < 0.01 ? 4 : 2)}` : '');
 
 // ── the tools ──────────────────────────────────────────────────────────────
 
@@ -265,9 +344,41 @@ const TASKS = [
   },
 ];
 
+/** Words from the text model: {text, cost}. Shows that it is working; throws when it fails. */
+export async function askWords(prompt, label) {
+  const done = working(t('ai.or.working', { task: label }));
+  try {
+    return await call('ai.or.text', { model: status.textModel, prompt });
+  } finally {
+    done();
+  }
+}
+
+/** A picture from words: into the selected slot in its shape, else as a layer. */
+async function makePicture(what, st, label, done) {
+  const model = await imageModel(st.imageModel);
+  const l = selected();
+  const slot = l?.slot ? { id: l.id, w: l.w, h: l.h } : null;
+  const [W, H] = slot ? [slot.w, slot.h] : doc.open ? [doc.width, doc.height] : [1024, 1024];
+  const aspect = nearestAspect(model, W, H);
+  const res = await call('ai.or.image', { model: st.imageModel, prompt: what, ...(aspect ? { aspect_ratio: aspect } : {}) });
+  done();
+  const name = what.slice(0, 40);
+  if (doc.open) {
+    const src = blobSrc(base64ToBlob(res.data, res.mime));
+    if (!slot || !(await fillSlot(slot.id, src, { name }))) await placeImage(src, { name });
+  } else {
+    const img = await loadImage(`data:${res.mime};base64,${res.data}`);
+    await openCanvas(toPictureSize(img, img.naturalWidth, img.naturalHeight), `${label}.png`);
+  }
+  toast(t('ai.or.done', { task: label }) + costText(res), { type: 'ok' });
+}
+
 async function runTask(task) {
-  if (!(await ensureReady())) return;
   if (!task.make && !doc.open) { toast(t('props.nothing_open'), { type: 'error' }); return; }
+  const layer = task.make ? null : pictureLayer();
+  if (!task.make && !layer && blankPage()) { toast(t('ai.or.pick_picture'), { type: 'error' }); return; }
+  if (!(await ensureReady())) return;
   let what = '';
   if (task.ask) {
     what = await promptDialog(t(task.ask), '', { title: t(`ai.${task.id}`) });
@@ -277,44 +388,43 @@ async function runTask(task) {
   const label = t(`ai.${task.id}`);
   const done = working(t('ai.or.working', { task: label }));
   try {
-    if (task.text) return await readText(task, st, label, done);
+    if (task.text) return await readText(task, st, layer, label, done);
+    if (task.make) return await makePicture(what, st, label, done);
     const modelId = task.cutout ? st.cutoutModel : st.imageModel;
     const model = await imageModel(modelId);
-    const req = { model: modelId, prompt: task.prompt(what) };
-    if (task.make) {
-      const W = doc.open ? doc.width : 1024, H = doc.open ? doc.height : 1024;
-      Object.assign(req, { aspect_ratio: nearestAspect(model, W, H) || '' });
-      const res = await call('ai.or.image', req);
-      done();
-      const url = `data:${res.mime};base64,${res.data}`;
-      if (doc.open) await placeImage(url, { name: what.slice(0, 40) });
-      else {
-        const img = await loadImage(url);
-        await openCanvas(toPictureSize(img, img.naturalWidth, img.naturalHeight), `${label}.png`);
-      }
-      toast(t('ai.or.done', { task: label }) + costText(res), { type: 'ok' });
-      return;
-    }
-    const pic = await pictureData({ mime: task.cutout ? 'image/png' : 'image/jpeg' });
-    Object.assign(req, pic);
-    req.aspect_ratio = nearestAspect(model, doc.width, doc.height);
-    req.resolution = pickResolution(model, Math.max(doc.width, doc.height));
+    const mime = task.cutout ? 'image/png' : 'image/jpeg';
+    const before = layer?.src, id = layer?.id, baseId = doc.baseId;
+    const own = layer && await layerCanvas(layer);
+    const W = own ? own.width : doc.width, H = own ? own.height : doc.height;
+    const req = {
+      model: modelId, prompt: task.prompt(what), aspect_ratio: nearestAspect(model, W, H), resolution: pickResolution(model, Math.max(W, H)),
+      ...(own ? encoded(task.cutout ? own : onWhite(own), mime) : await pictureData(mime)),
+    };
     if (task.cutout && model?.transparent) req.background = 'transparent';
     for (const k of Object.keys(req)) if (req[k] === '') delete req[k];
-    const W = doc.width, H = doc.height;
     const res = await call('ai.or.image', req);
     done();
-    if (doc.width !== W || doc.height !== H) return; // the picture changed meanwhile
-    const img = await loadImage(`data:${res.mime};base64,${res.data}`);
-    pluginContext().replaceBase(toPictureSize(img, W, H), `ai ${task.id}`, { resetLook: true });
+    const out = toPictureSize(await loadImage(`data:${res.mime};base64,${res.data}`), W, H);
+    let used = true;
+    if (own) {
+      if (!task.cutout && seeThrough(own, W, H)) {
+        // What was cut out before stays cut out: models give a white background back.
+        const ctx = out.getContext('2d');
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(own, 0, 0);
+      }
+      used = await replaceLayerPicture(id, before, out, `ai ${task.id}`, { cutout: task.cutout });
+    } else if (doc.baseId === baseId) pluginContext().replaceBase(out, `ai ${task.id}`, { resetLook: true });
+    else used = false;
+    if (!used) { toast(t('ai.or.changed') + costText(res), { type: 'error' }); return; }
     toast(t('ai.or.done', { task: label }) + costText(res), { type: 'ok' });
   } finally {
     done();
   }
 }
 
-async function readText(task, st, label, done) {
-  const pic = await pictureData({ maxLong: 2048 });
+async function readText(task, st, layer, label, done) {
+  const pic = layer ? encoded(onWhite(await layerCanvas(layer)), 'image/jpeg') : await pictureData();
   const res = await call('ai.or.text', { model: st.textModel, prompt: task.prompt(), ...pic });
   done();
   const text = res.text || '';
@@ -340,13 +450,23 @@ async function readText(task, st, label, done) {
   }
 }
 
+/** Tools for words. noDoc: works with nothing open. */
+const WORD_TOOLS = [
+  { id: 'or-design', icon: 'layers', noDoc: true, run: async () => (await import('../dialogs/new-design.js')).newDesign({ start: 'ai' }) },
+  { id: 'or-write', icon: 'text', run: async () => (await import('../dialogs/ai-text.js')).writeText() },
+];
+
 /** Register the tools; call once the language is loaded. */
 export function initOpenRouter() {
+  for (const tool of WORD_TOOLS) {
+    registerPlugin({ ...tool, group: GROUP, name: t(`ai.${tool.id}`), description: t(`ai.or.${tool.id}_desc`) });
+  }
   for (const task of TASKS) {
     registerPlugin({
       id: task.id,
       group: GROUP,
       icon: task.icon,
+      noDoc: !!task.make,
       name: t(`ai.${task.id}`),
       description: t(`ai.or.${task.id}_desc`),
       run: () => runTask(task),

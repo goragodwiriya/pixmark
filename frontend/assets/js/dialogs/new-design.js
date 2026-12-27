@@ -1,10 +1,13 @@
-// "New design": a ready-made design to fill in, or an empty page of a chosen
-// size - a card, a poster, a picture for social media.
+// "New design": a ready-made design to fill in, one that AI chooses and fills
+// in from a description, or an empty page of a chosen size - a card, a
+// poster, a picture for social media.
 
 import { t, lang } from '../i18n.js';
 import { $, modal, toast, toastError } from '../ui.js';
 import { escapeHtml, uid } from '../util.js';
-import { openDoc } from '../editor/doc.js';
+import { doc, isDirty, openDoc } from '../editor/doc.js';
+import { designPrompt, designReply } from '../editor/ai-words.js';
+import { askWords, costText, ensureReady } from '../editor/openrouter.js';
 import { confirmDiscard } from '../editor/open.js';
 import { developCanvas, makeCanvas } from '../editor/develop.js';
 import { buildDesign } from '../editor/gallery.js';
@@ -18,7 +21,7 @@ import { PRESETS, SCREEN_DPI, bestDpi, designSize, mmOf } from '../editor/design
 import { formHtml, bindForm } from '../ui/form.js';
 
 const KEY = 'pixmark.design';
-const DEFAULTS = { start: 'ready', kind: 'all', design: DESIGNS[0].id, unit: 'mm', w: 148, h: 210, dpi: 0, fill: 'solid', color: '#ffffff' };
+const DEFAULTS = { start: 'ready', aiType: 'any', kind: 'all', design: DESIGNS[0].id, unit: 'mm', w: 148, h: 210, dpi: 0, fill: 'solid', color: '#ffffff' };
 
 function lastUsed() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
@@ -42,7 +45,8 @@ function presetsHtml(unit) {
 
 const THUMB = 300; // px, the longer side
 
-const fill = (design, width) => buildDesign(design, { width, lang, newId: uid, measure: textMetrics });
+const fill = (design, width, more = {}) => buildDesign(design, { width, lang, newId: uid, measure: textMetrics, ...more });
+const nameOf = (design) => t(`gallery.${typeOf(design)}`);
 
 function galleryHtml() {
   const card = (d, i, name) => `
@@ -67,11 +71,11 @@ async function thumbnail(design) {
   return out;
 }
 
-/** A ready-made design as the open document, at the best resolution for its size. */
-export function openDesign(id) {
+/** A ready-made design as the open document, at the best resolution for its size. more: other words and a tone, see buildDesign. */
+export function openDesign(id, more = {}) {
   const design = DESIGNS.find((d) => d.id === id);
   const { width, height, dpi } = designSize({ ...design, dpi: bestDpi(design.w, design.h) });
-  createDesign({ width, height, dpi, name: t(`gallery.${typeOf(design)}`), ...fill(design, width) });
+  createDesign({ width, height, dpi, name: nameOf(design), ...fill(design, width, more) });
 }
 
 // ── the page ───────────────────────────────────────────────────────────────
@@ -99,7 +103,8 @@ function wireGallery(root, s, close) {
   }
   const active = cards.find((b) => b.dataset.design === s.design);
   pick(active);
-  if (s.start !== 'empty') setTimeout(() => active.focus());
+  if (s.start === 'ready') setTimeout(() => active.focus());
+  if (s.start === 'ai') setTimeout(() => $('[data-key="brief"]', root).focus());
   (async () => {
     for (const b of cards) {
       if (!root.isConnected) return;
@@ -108,16 +113,45 @@ function wireGallery(root, s, close) {
   })().catch(toastError);
 }
 
-export async function newDesign() {
-  const s = lastUsed();
+// ── filled in by AI ────────────────────────────────────────────────────────
+
+let brief = ''; // what was asked for last; kept until the app closes, not stored
+
+/** True when the design was made; false to go back to the dialog. */
+async function designFromWords(type) {
+  if (!(await ensureReady('consentText')) || !(await confirmDiscard())) return false;
+  const designs = type === 'any' ? DESIGNS : DESIGNS.filter((d) => typeOf(d) === type);
+  const before = doc.history[doc.index], label = t('ai.or-design');
+  try {
+    const res = await askWords(designPrompt({ brief, designs, nameOf, lang }), label);
+    const made = designReply(res.text, designs);
+    if (!made) throw new Error(t('design.ai_failed') + costText(res));
+    // Something was changed while waiting: ask again before it goes.
+    if (doc.open && doc.history[doc.index] !== before && isDirty() && !(await confirmDiscard())) return false;
+    openDesign(made.design.id, { texts: made.texts, tone: made.tone });
+    toast(t('design.ai_done') + costText(res), { type: 'ok', ms: 6000 });
+    return true;
+  } catch (err) {
+    toastError(err);
+    return false;
+  }
+}
+
+/** start: 'ready' | 'ai' | 'empty', else what was used last. */
+export async function newDesign({ start } = {}) {
+  const s = { ...lastUsed(), brief, ...(start ? { start } : {}) };
+  if (s.aiType !== 'any' && !Object.values(KINDS).flat().includes(s.aiType)) s.aiType = 'any';
   if (!DESIGNS.some((d) => d.id === s.design)) s.design = DESIGNS[0].id;
   if (!KINDS[s.kind]) s.kind = 'all';
-  const empty = (g) => g('start') === 'empty';
+  const empty = (g) => g('start') === 'empty', ready = (g) => g('start') === 'ready', ai = (g) => g('start') === 'ai';
   const { html, fields } = formHtml([{
     fields: [
-      { type: 'seg', key: 'start', wide: true, options: [['ready', 'design.ready'], ['empty', 'design.empty']] },
-      { type: 'seg', key: 'kind', wide: true, options: ['all', ...Object.keys(KINDS)].map((k) => [k, `gallery.${k}`]), when: (g) => !empty(g) },
-      { type: 'raw', html: `<div data-gallery>${galleryHtml()}</div>`, when: (g) => !empty(g) },
+      { type: 'seg', key: 'start', wide: true, options: [['ready', 'design.ready'], ['ai', 'design.ai'], ['empty', 'design.empty']] },
+      { type: 'text', key: 'brief', label: 'design.ai_brief', multiline: true, rows: 5, placeholder: 'design.ai_example', when: ai },
+      { type: 'select', key: 'aiType', label: 'design.ai_type', options: [['any', 'design.ai_any'], ...Object.values(KINDS).flat().map((k) => [k, `gallery.${k}`])], when: ai },
+      { type: 'hint', text: 'design.ai_hint', when: ai },
+      { type: 'seg', key: 'kind', wide: true, options: ['all', ...Object.keys(KINDS)].map((k) => [k, `gallery.${k}`]), when: ready },
+      { type: 'raw', html: `<div data-gallery>${galleryHtml()}</div>`, when: ready },
       { type: 'seg', key: 'unit', label: 'design.unit', options: [['mm', 'design.print'], ['px', 'design.screen']], when: empty },
       { type: 'raw', html: '<div class="presets" data-presets></div>', when: empty },
       { type: 'number', key: 'w', label: 'design.width', min: 1, step: 'any', after: '<span class="unit" data-unit></span>', when: empty },
@@ -138,6 +172,7 @@ export async function newDesign() {
       {
         label: t('design.create'), value: 'ok', primary: true,
         before: () => {
+          if (s.start === 'ai' && !s.brief.trim()) { toast(t('design.ai_need_brief'), { type: 'error' }); return false; }
           const { error } = s.start === 'empty' ? sizeOf(s) : {};
           if (error) toast(t(`design.too_${error}`), { type: 'error' });
           return !error;
@@ -188,8 +223,15 @@ export async function newDesign() {
       update();
     },
   });
-  if (v !== 'ok' || !(await confirmDiscard())) return;
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* full */ }
+  brief = s.brief;
+  if (v !== 'ok') return;
+  // The description is not kept on disk: it may hold names and dates.
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, brief: undefined })); } catch { /* full */ }
+  if (s.start === 'ai') {
+    if (!(await designFromWords(s.aiType))) await newDesign({ start: 'ai' });
+    return;
+  }
+  if (!(await confirmDiscard())) return;
   if (s.start === 'empty') createDesign({ ...sizeOf(s), background: s.fill === 'solid' ? { type: 'solid', color: s.color } : {} });
   else openDesign(s.design);
 }

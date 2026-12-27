@@ -12,7 +12,7 @@ import { doc, setDev, commit, selected, setBase } from '../editor/doc.js';
 import { autoAdjust, makeCanvas } from '../editor/develop.js';
 import { resizeBase } from '../editor/actions.js';
 import { listPlugins, runPlugin, pluginEvents } from '../editor/plugins.js';
-import { GROUP as OR_GROUP, orStatus, orReady, openSettings } from '../editor/openrouter.js';
+import { GROUP as OR_GROUP, orStatus, orReady, openSettings, pictureLayer } from '../editor/openrouter.js';
 import { openSignatureDialog } from '../dialogs/signature.js';
 
 const BUILT_IN = [
@@ -108,6 +108,7 @@ export function aiPanel(el) {
       ${online.length ? `<div class="panel"><h3>${icon('cloud')}OpenRouter</h3>
         <div class="or-head"><span class="or-status" data-or-status></span>
           <button class="btn small" data-act="or-settings">${icon('sliders', 'icon-sm')}<span>${escapeHtml(t('ai.or.settings'))}</span></button></div>
+        <p class="hint" data-or-target></p>
         <div class="ai-cards">${online.map((p) => card(`plugin:${p.id}`, p.icon || 'cloud', p.name, p.description || '')).join('')}</div>
         <p class="hint">${escapeHtml(t('ai.or.hint'))}</p></div>` : ''}
       <div class="panel"><h3>${icon('plug')}${escapeHtml(t('ai.plugins'))}</h3>
@@ -116,9 +117,15 @@ export function aiPanel(el) {
         <div class="btn-row"><button class="btn small" data-act="folder">${icon('folder', 'icon-sm')}${escapeHtml(t('ai.open_folder'))}</button></div>
         <p class="hint">${escapeHtml(t('ai.plugin_hint'))}</p></div>`;
   };
+  // Which picture the tools would work on.
+  const target = () => {
+    const box = el.querySelector('[data-or-target]'), l = pictureLayer();
+    if (box) box.textContent = l ? t('ai.or.on_layer', { name: l.name || t('layer.pasted') }) : t('ai.or.on_picture');
+  };
   render();
   orLine();
-  pluginEvents.on('change', () => { render(); orLine(); });
+  target();
+  pluginEvents.on('change', () => { render(); orLine(); target(); });
 
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-act="or-settings"]')) { openSettings().catch(toastError); return; }
@@ -130,7 +137,7 @@ export function aiPanel(el) {
     if (!b) return;
     const id = b.dataset.ai;
     if (id.startsWith('need:')) { toast(t('ai.needs_plugin_long'), { ms: 7000 }); return; }
-    if (!doc.open) { toast(t('props.nothing_open'), { type: 'error' }); return; }
+    if (!doc.open && !listPlugins().some((p) => id === `plugin:${p.id}` && p.noDoc)) { toast(t('props.nothing_open'), { type: 'error' }); return; }
     b.classList.add('busy');
     try {
       if (id.startsWith('plugin:')) await runPlugin(id.slice(7));
@@ -141,5 +148,5 @@ export function aiPanel(el) {
       b.classList.remove('busy');
     }
   });
-  return () => {};
+  return target;
 }

@@ -179,6 +179,41 @@ func TestOpenRouterText(t *testing.T) {
 	}
 }
 
+// Words are agreed to on their own, and go out without a picture.
+func TestOpenRouterWordsAlone(t *testing.T) {
+	app := newTestApp(t)
+	var got map[string]any
+	fakeOpenRouter(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+		got = body
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}],"usage":{"cost":0.0004}}`))
+	})
+	_, _ = app.orSave(args{"key": "sk-or-v1-0123456789abcdef", "consent": true})
+	if _, err := app.orText(args{"prompt": "write"}); errKey(err) != "err.ai_no_consent_text" || got != nil {
+		t.Fatalf("words sent on the consent for pictures: %v %v", err, got)
+	}
+	st, _ := app.orSave(args{"consent": false, "consentText": true})
+	if m := st.(map[string]any); m["consentText"] != true || m["consent"] != false {
+		t.Fatalf("status %v", m)
+	}
+	res, err := app.orText(args{"prompt": "write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.(map[string]any); m["text"] != "ok" || m["cost"] != 0.0004 {
+		t.Fatalf("reply %v", m)
+	}
+	if parts := got["messages"].([]any)[0].(map[string]any)["content"].([]any); len(parts) != 1 {
+		t.Fatalf("content %v", parts)
+	}
+	got = nil
+	if _, err := app.orText(args{"prompt": "read", "image": "AAAA", "mime": "image/png"}); errKey(err) != "err.ai_no_consent" || got != nil {
+		t.Fatalf("picture sent on the consent for words: %v", err)
+	}
+	if _, err := app.orText(args{"prompt": strings.Repeat("x", orMaxPrompt+1)}); errKey(err) != "err.bad_request" {
+		t.Fatalf("endless prompt accepted: %v", err)
+	}
+}
+
 func TestOpenRouterErrors(t *testing.T) {
 	app := newTestApp(t)
 	_, _ = app.orSave(args{"key": "sk-or-v1-0123456789abcdef", "consent": true})

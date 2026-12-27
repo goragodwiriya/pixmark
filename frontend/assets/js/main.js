@@ -281,7 +281,7 @@ function wireTopbar() {
   $('#emptyUrl').onclick = openUrl;
   $('#emptyScan').onclick = () => scanDialog().catch(toastError);
   $('#emptyPaste').onclick = () => pasteFromClipboard();
-  $('#emptyDesign').onclick = newDesign;
+  $('#emptyDesign').onclick = () => newDesign();
   $('#btnSave').onclick = save;
   $('#btnClose').onclick = closePicture;
   $('#btnExport').onclick = () => showPanel('export', { user: true });

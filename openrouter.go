@@ -23,10 +23,12 @@ import (
 )
 
 // OpenRouter (openrouter.ai): AI tools that need a model - removing a
-// background, colourising, restoring, editing by instruction, reading text.
+// background, colourising, restoring, editing by instruction, reading text,
+// writing the words of a card and choosing a design for it.
 // The API key stays here, in <config>/openrouter.json (0600); the page never
 // sees it, it only asks this side to make a request. Nothing is sent until
-// the user has agreed that pictures leave the computer.
+// the user has agreed that pictures, or the words of a card, leave the
+// computer: each is agreed to on its own.
 
 const (
 	orDefaultBase        = "https://openrouter.ai/api/v1"
@@ -35,6 +37,7 @@ const (
 	orDefaultTextModel   = "google/gemini-3.5-flash-lite"
 	orMaxReply           = 80 << 20
 	orMaxInput           = 40 << 20
+	orMaxPrompt          = 256 << 10
 )
 
 type orConfig struct {
@@ -42,7 +45,8 @@ type orConfig struct {
 	ImageModel  string `json:"imageModel"`
 	CutoutModel string `json:"cutoutModel"`
 	TextModel   string `json:"textModel"`
-	Consent     bool   `json:"consent"`
+	Consent     bool   `json:"consent"`     // pictures may be sent
+	ConsentText bool   `json:"consentText"` // words may be sent
 }
 
 type orState struct {
@@ -121,6 +125,7 @@ func (a *App) orStatus() map[string]any {
 		"cutoutModel": c.CutoutModel,
 		"textModel":   c.TextModel,
 		"consent":     c.Consent,
+		"consentText": c.ConsentText,
 		"defaults": map[string]string{
 			"imageModel": orDefaultImageModel, "cutoutModel": orDefaultCutoutModel, "textModel": orDefaultTextModel,
 		},
@@ -154,6 +159,9 @@ func (a *App) orSave(p args) (any, error) {
 	}
 	if _, ok := p["consent"]; ok {
 		c.Consent = p.bool("consent")
+	}
+	if _, ok := p["consentText"]; ok {
+		c.ConsentText = p.bool("consentText")
 	}
 	if err := a.orSaveConfig(c); err != nil {
 		return nil, fail("err.save", err.Error())
@@ -223,13 +231,17 @@ func (a *App) orRequest(ctx context.Context, method, path string, body any, key 
 	return data, nil
 }
 
-func (a *App) orReady() (orConfig, error) {
+// orReady: there is a key, and the user agreed to send this kind of thing.
+func (a *App) orReady(picture bool) (orConfig, error) {
 	c := a.orLoad()
 	if c.Key == "" {
 		return c, fail("err.ai_no_key")
 	}
-	if !c.Consent {
+	if picture && !c.Consent {
 		return c, fail("err.ai_no_consent")
+	}
+	if !picture && !c.ConsentText {
+		return c, fail("err.ai_no_consent_text")
 	}
 	return c, nil
 }
@@ -461,7 +473,7 @@ func dataURL(b64, mime string) (string, error) {
 // orImage sends a picture (and an instruction) to the Images API and returns
 // the picture that comes back: {data: base64, mime, cost}.
 func (a *App) orImage(p args) (any, error) {
-	c, err := a.orReady()
+	c, err := a.orReady(true)
 	if err != nil {
 		return nil, err
 	}
@@ -573,9 +585,10 @@ func downloadResult(ctx context.Context, raw string) ([]byte, string, error) {
 	return data, http.DetectContentType(data), nil
 }
 
-// orText asks a model that reads pictures a question about one: {text, cost}.
+// orText asks a model for words, about a picture or without one: {text, cost}.
 func (a *App) orText(p args) (any, error) {
-	c, err := a.orReady()
+	picture := p.str("image") != ""
+	c, err := a.orReady(picture)
 	if err != nil {
 		return nil, err
 	}
@@ -586,23 +599,21 @@ func (a *App) orText(p args) (any, error) {
 	if !modelIDRe(model) {
 		return nil, fail("err.bad_request")
 	}
-	u, err := dataURL(p.str("image"), p.str("mime"))
-	if err != nil {
-		return nil, err
-	}
 	prompt := p.str("prompt")
-	if prompt == "" {
+	if prompt == "" || len(prompt) > orMaxPrompt {
 		return nil, fail("err.bad_request")
 	}
+	content := []any{map[string]any{"type": "text", "text": prompt}}
+	if picture {
+		u, err := dataURL(p.str("image"), p.str("mime"))
+		if err != nil {
+			return nil, err
+		}
+		content = append(content, map[string]any{"type": "image_url", "image_url": map[string]string{"url": u}})
+	}
 	body := map[string]any{
-		"model": model,
-		"messages": []any{map[string]any{
-			"role": "user",
-			"content": []any{
-				map[string]any{"type": "text", "text": prompt},
-				map[string]any{"type": "image_url", "image_url": map[string]string{"url": u}},
-			},
-		}},
+		"model":    model,
+		"messages": []any{map[string]any{"role": "user", "content": content}},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()

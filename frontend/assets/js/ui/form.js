@@ -21,7 +21,7 @@ import { escapeHtml } from '../util.js';
 
 export const COLORS = ['#000000', '#ffffff', '#1b3a8c', '#0b5fff', '#e53935', '#fb8c00', '#f5c400', '#2e7d32', '#8e24aa'];
 
-const tx = (s) => escapeHtml(s && /^[a-z_]+\.[a-z0-9_.]+$/i.test(s) ? t(s) : s ?? '');
+const tx = (s) => escapeHtml(s && /^[a-z_]+\.[a-z0-9_.-]+$/i.test(s) ? t(s) : s ?? '');
 
 function label(f) {
   return f.label ? `<label title="${tx(f.title || '')}">${tx(f.label)}</label>` : '';

@@ -238,7 +238,8 @@ registerPanel({
       el.querySelector('[data-act="clear"]').disabled = doc.history.length < 2;
       list.innerHTML = doc.history.map((s, i) => {
         const key = `hist.${String(s.label).replace(/\s+/g, '_')}`;
-        const label = t(key) === key ? s.label : t(key);
+        const ai = /^ai (.+)$/.exec(s.label); // a tool of the AI panel: its own name
+        const label = ai ? t(`ai.${ai[1]}`) : t(key) === key ? s.label : t(key);
         return `<div class="hist-item ${i === doc.index ? 'active' : ''} ${i > doc.index ? 'future' : ''}" data-step="${i}">
           <span class="dot"></span><span class="name">${escapeHtml(label)}</span><span class="time">${timeFmt.format(s.time)}</span></div>`;
       }).reverse().join('');
