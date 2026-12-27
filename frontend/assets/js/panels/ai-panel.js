@@ -77,7 +77,7 @@ function scanLook() {
 
 function cleanSignature() {
   const l = selected();
-  if (!l || l.type !== 'image') { toast(t('ai.select_image'), { type: 'error' }); return; }
+  if (!l || l.type !== 'image' || !l.src) { toast(t('ai.select_image'), { type: 'error' }); return; }
   openSignatureDialog(l.id);
 }
 

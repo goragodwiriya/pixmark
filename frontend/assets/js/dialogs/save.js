@@ -9,6 +9,7 @@ import { app, call, isDesktop } from '../api.js';
 import { t } from '../i18n.js';
 import { $, $$, modal, toast, toastError } from '../ui.js';
 import { escapeHtml, splitExt, dirname, joinPath, blobToBase64, base64ToBlob, canvasToBlob, basename, download } from '../util.js';
+import { emptySlots } from '../editor/slot.js';
 import { doc, docFile, markSaved } from '../editor/doc.js';
 import { realSheet } from '../editor/design.js';
 import { renderPicture } from '../editor/preview.js';
@@ -83,6 +84,12 @@ export async function writeCanvas(canvas, opts) {
   return res;
 }
 
+/** Say so when picture slots without a picture were left out. */
+export function noteEmptySlots() {
+  const n = emptySlots(doc.layers);
+  if (n) toast(t('slot.left_out', { n }), { ms: 7000 });
+}
+
 /** Export the picture with the given settings (the panel and Ctrl+S). */
 export async function exportPicture(opts = {}) {
   if (!doc.open) return null;
@@ -98,6 +105,7 @@ export async function exportPicture(opts = {}) {
   // A design is saved when its work file is; a JPEG of it cannot be edited again.
   if (!doc.isProject && doc.history[doc.index] === snapshot) markSaved();
   refreshLibrary();
+  noteEmptySlots();
   if (res.downloaded) toast(t('save.downloaded', { name: res.path }), { type: 'ok' });
   else {
     toast(t('save.done', { name: basename(res.path) }), {
@@ -201,6 +209,7 @@ export async function copyCanvas(canvas) {
 export async function copyPicture() {
   if (!doc.open) return;
   await copyCanvas(await renderPicture());
+  noteEmptySlots();
 }
 
 /** The size a file would have (bytes), for the export panel. */

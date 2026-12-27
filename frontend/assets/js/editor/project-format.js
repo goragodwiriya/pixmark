@@ -84,6 +84,7 @@ export function readDocument(raw, { defaults, newId, pictures }) {
       l.v = 0;
       const src = pictures.get(item.src);
       if (src) l.src = src;
+      else if (l.type === 'image' && l.slot && !item.src) { /* an empty slot */ }
       else if (l.type === 'image' || l.mode === 'image') { dropped++; continue; }
     }
     l.id = newId();

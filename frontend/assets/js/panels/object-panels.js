@@ -13,11 +13,12 @@ import * as picked from '../editor/selection.js';
 import { ALIGN_BUTTONS } from './arrange-section.js';
 import { registerPanel, formPanel, layerSource, numberedMap, showPanel } from './rail.js';
 import { settings, setSetting, setTool, tool, newWatermark, resetSettings } from '../editor/tools.js';
-import { addText, addDate, rememberTextStyle, resetImageRatio } from '../editor/actions.js';
-import { SHAPE_KINDS, NOTE_COLORS } from '../editor/render.js';
+import { addText, addDate, addSlot, addArt, rememberTextStyle, resetImageRatio } from '../editor/actions.js';
+import { SHAPE_KINDS, MASKS, NOTE_COLORS } from '../editor/render.js';
+import { ART_KINDS, artSvg, isArt } from '../editor/art.js';
 import { ensureFont, fontOptionsHtml, loadGoogleFont, GOOGLE_FONTS } from '../fonts.js';
 import { openSignatureDialog } from '../dialogs/signature.js';
-import { pickImages } from '../editor/open.js';
+import { pickImages, pickForSlot } from '../editor/open.js';
 import { promptDialog } from '../ui.js';
 
 /** Line styles as pictures: the names are long and wrap in a narrow row. */
@@ -144,37 +145,50 @@ registerPanel({
 
 const imageSource = layerSource('image', null, {
   map: {
-    w: { get: (l) => l?.w, set: (l, v) => { if (l) { const r = l.w / l.h; l.w = Math.max(1, v); l.h = l.w / r; } }, noSetting: true },
-    h: { get: (l) => l?.h, set: (l, v) => { if (l) { const r = l.w / l.h; l.h = Math.max(1, v); l.w = l.h * r; } }, noSetting: true },
+    // A slot has a frame of its own; a plain picture keeps its shape.
+    w: { get: (l) => l?.w, set: (l, v) => { if (l) { const r = l.w / l.h; l.w = Math.max(1, v); if (!l.slot) l.h = l.w / r; } }, noSetting: true },
+    h: { get: (l) => l?.h, set: (l, v) => { if (l) { const r = l.w / l.h; l.h = Math.max(1, v); if (!l.slot) l.w = l.h * r; } }, noSetting: true },
+    mask: { get: (l) => l?.mask || 'rect', set: (l, v) => { if (l) l.mask = v; }, noSetting: true },
+    ...Object.fromEntries([['zoom', 100], ['fx', 50], ['fy', 50]].map(([k, def]) => [k, { get: (l) => l?.[k] ?? def, set: (l, v) => { if (l) l[k] = v; }, noSetting: true }])),
     rot: { get: (l) => l?.rot ?? 0, set: (l, v) => { if (l) l.rot = normaliseAngle(v); }, noSetting: true },
   },
 });
+
+const isPicture = () => selected()?.type === 'image' && !!selected().src;
+const isSlot = () => selected()?.type === 'image' && !!selected().slot;
+const isFilled = () => isSlot() && isPicture();
 
 registerPanel({
   id: 'image', icon: 'image', title: 'panel.image', short: 'panel.image_short', group: 'add', forLayer: 'image',
   build: formPanel([
     {
       title: 'panel.image', icon: 'image', fields: [
-        { type: 'buttons', items: [{ act: 'pick', text: 'tool.image', icon: 'plus', primary: true }] },
-        { type: 'hint', text: 'image.add_hint' },
-        { type: 'raw', html: '<div class="kv" data-image-info></div>', when: whenLayer('image') },
+        { type: 'buttons', items: [{ act: 'fill', text: 'slot.choose', icon: 'image', primary: true }], when: isSlot },
+        { type: 'hint', text: 'slot.fill_hint', when: () => isSlot() && !isPicture() },
+        { type: 'slider', key: 'zoom', label: 'slot.zoom', min: 100, max: 400, def: 100, unit: '%', when: isFilled },
+        { type: 'slider', key: 'fx', label: 'slot.x', min: 0, max: 100, def: 50, unit: '%', when: isFilled },
+        { type: 'slider', key: 'fy', label: 'slot.y', min: 0, max: 100, def: 50, unit: '%', when: isFilled },
+        { type: 'buttons', items: [{ act: 'pick', text: 'tool.image', icon: 'plus', primary: true }, { act: 'slot', text: 'slot.add', icon: 'plus' }], when: () => !isSlot() },
+        { type: 'hint', text: 'image.add_hint', when: () => !isSlot() },
+        { type: 'raw', html: '<div class="kv" data-image-info></div>', when: isPicture },
         { type: 'number', key: 'w', label: 'props.width', min: 1, unit: '×', after: '<input class="num" type="number" min="1" data-key="h">', when: whenLayer('image') },
         { type: 'select', key: 'blend', label: 'props.blend', options: [['normal', 'blend.normal'], ['multiply', 'blend.multiply'], ['darken', 'blend.darken'], ['screen', 'blend.screen'], ['overlay', 'blend.overlay'], ['lighten', 'blend.lighten']], when: whenLayer('image') },
         { type: 'hint', text: 'props.blend_hint', when: whenLayer('image') },
-        { type: 'slider', key: 'radius', label: 'image.radius', min: 0, max: 100, def: 0, unit: '%', when: whenLayer('image') },
+        { type: 'select', key: 'mask', label: 'image.mask', options: MASKS.map((k) => [k, `shape.${k}`]), when: whenLayer('image') },
+        { type: 'slider', key: 'radius', label: 'image.radius', min: 0, max: 100, def: 0, unit: '%', when: (g) => whenLayer('image')() && g('mask') === 'rect' },
         { type: 'number', key: 'border', label: 'image.border', min: 0, max: 400, unit: 'px', when: whenLayer('image') },
         { type: 'color', key: 'borderColor', label: 'image.border_color', when: (g) => whenLayer('image')() && g('border') > 0 },
         { type: 'buttons', items: [
           { act: 'flip-x', icon: 'flip', text: 'crop.flip_h' },
           { act: 'flip-y', icon: 'flip-v', text: 'crop.flip_v' },
-          { act: 'ratio', text: 'props.ratio' },
-        ], when: whenLayer('image') },
+        ], when: isPicture },
+        { type: 'buttons', items: [{ act: 'ratio', text: 'props.ratio' }], when: () => isPicture() && !isSlot() },
       ],
     },
     {
       title: 'sig.title', icon: 'pen', cls: 'only-layer', fields: [
-        { type: 'hint', text: 'sig.hint', when: whenLayer('image') },
-        { type: 'buttons', items: [{ act: 'clean', text: 'sig.open', icon: 'pen' }], when: whenLayer('image') },
+        { type: 'hint', text: 'sig.hint', when: isPicture },
+        { type: 'buttons', items: [{ act: 'clean', text: 'sig.open', icon: 'pen' }], when: isPicture },
       ],
     },
     {
@@ -190,6 +204,8 @@ registerPanel({
     try {
       switch (act) {
         case 'pick': await pickImages(); return;
+        case 'fill': if (l) await pickForSlot(l.id); return;
+        case 'slot': addSlot(); return;
         case 'flip-x': if (l) { l.flipX = !l.flipX; commit('flip'); } return;
         case 'flip-y': if (l) { l.flipY = !l.flipY; commit('flip'); } return;
         case 'ratio': if (l) resetImageRatio(l.id); return;
@@ -204,7 +220,7 @@ registerPanel({
 function syncImageInfo(el) {
   const box = el?.querySelector('[data-image-info]');
   const l = selected();
-  if (!box || !l || l.type !== 'image') return;
+  if (!box || !l || l.type !== 'image' || !l.src) return;
   const name = /^(data|blob):/.test(l.src) ? escapeHtml(l.name || t('layer.pasted')) : `<span class="path-link" data-reveal="${escapeHtml(l.src)}" title="${escapeHtml(l.src)}">${escapeHtml(l.name)}</span>`;
   box.innerHTML = `<span>${escapeHtml(t('props.file'))}</span><span>${name}</span><span>${escapeHtml(t('info.pixels'))}</span><span>${l.natW || '?'} × ${l.natH || '?'}</span>`;
 }
@@ -222,6 +238,7 @@ const shapeSource = layerSource('shape', 'shape', {
 });
 const shapeKind = () => (selected()?.type === 'shape' ? selected().kind : settings.shape.kind);
 const isRegion = () => ['pixelate', 'blur'].includes(shapeKind());
+const isOrnament = () => isArt(shapeKind());
 const isMark = () => ['check', 'cross'].includes(shapeKind());
 
 const SHAPE_ICONS = {
@@ -233,6 +250,7 @@ const SHAPE_ICONS = {
   hexagon: '<path d="M4 12 8 5h8l4 7-4 7H8z"/>',
   star: '<path d="m12 4 2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.7 5.4-.7z"/>',
   heart: '<path d="M12 19s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 7.6a3.8 3.8 0 0 1 7 2.2C19 14.6 12 19 12 19z"/>',
+  arch: '<path d="M6 20V11a6 6 0 0 1 12 0v9z"/>',
   bubble: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
   pin: '<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
   check: '<path d="m5 12 4.5 4.5L19 7"/>',
@@ -242,6 +260,7 @@ const SHAPE_ICONS = {
 };
 
 const kindButtons = () => `<div class="kind-grid">${SHAPE_KINDS.map((k) => `<button class="kind" data-act="kind" data-arg="${k}" data-kind="${k}" title="${escapeHtml(t(`shape.${k}`))}"><svg class="icon" viewBox="0 0 24 24">${SHAPE_ICONS[k]}</svg><span>${escapeHtml(t(`shape.${k}`))}</span></button>`).join('')}</div>`;
+const artButtons = () => `<div class="kind-grid art-grid">${ART_KINDS.map((k) => `<button class="kind" data-act="art" data-arg="${k}" title="${escapeHtml(t(`shape.${k}`))}">${artSvg(k)}<span>${escapeHtml(t(`shape.${k}`))}</span></button>`).join('')}</div>`;
 
 registerPanel({
   id: 'shapes', icon: 'shapes', title: 'panel.shapes', group: 'add', forLayer: 'shape', forTool: ['shape'],
@@ -251,17 +270,17 @@ registerPanel({
         title: 'panel.shapes', icon: 'shapes', fields: [
           { type: 'raw', html: kindButtons() },
           { type: 'hint', text: 'shape.hint' },
-          { type: 'toggle', key: 'fillOn', label: 'shape.fill', when: () => !isRegion() && !isMark() },
-          { type: 'color', key: 'fill', label: 'props.color', when: (g) => !isRegion() && (isMark() || g('fillOn')) },
-          { type: 'color', key: 'stroke', label: 'shape.stroke', when: () => true },
-          { type: 'number', key: 'strokeWidth', label: 'shape.stroke_width', min: 0, max: 400, step: 0.5, unit: 'px' },
-          { type: 'seg', key: 'dash', label: 'line.dash', options: DASH_OPTIONS, when: () => !isMark() },
+          { type: 'toggle', key: 'fillOn', label: 'shape.fill', when: () => !isRegion() && !isMark() && !isOrnament() },
+          { type: 'color', key: 'fill', label: 'props.color', when: (g) => !isRegion() && (isMark() || isOrnament() || g('fillOn')) },
+          { type: 'color', key: 'stroke', label: 'shape.stroke', when: () => !isOrnament() },
+          { type: 'number', key: 'strokeWidth', label: 'shape.stroke_width', min: 0, max: 400, step: 0.5, unit: 'px', when: () => !isOrnament() },
+          { type: 'seg', key: 'dash', label: 'line.dash', options: DASH_OPTIONS, when: () => !isMark() && !isOrnament() },
           { type: 'slider', key: 'radius', label: 'shape.radius', min: 0, max: 100, def: 0, unit: '%', when: () => ['rect', 'roundrect', 'pixelate', 'blur'].includes(shapeKind()) },
           { type: 'slider', key: 'sides', label: 'shape.sides', min: 3, max: 12, def: 5, when: () => ['polygon', 'star'].includes(shapeKind()) },
           { type: 'slider', key: 'inner', label: 'shape.inner', min: 15, max: 90, def: 45, unit: '%', when: () => shapeKind() === 'star' },
           { type: 'slider', key: 'thickness', label: 'shape.thickness', min: 4, max: 40, def: 14, unit: '%', when: isMark },
           { type: 'slider', key: 'strength', label: 'shape.strength', min: 5, max: 100, def: 50, when: isRegion },
-          { type: 'toggle', key: 'numbered', label: 'shape.numbered', when: () => !isRegion() },
+          { type: 'toggle', key: 'numbered', label: 'shape.numbered', when: () => !isRegion() && !isOrnament() },
           { type: 'number', key: 'number', label: 'shape.number', min: 1, max: 999, when: (g) => !!selected()?.number },
           ...common(),
           { type: 'number', key: 'rot', label: 'props.rotation', min: -180, max: 180, unit: '°', when: whenLayer('shape') },
@@ -270,7 +289,9 @@ registerPanel({
           { type: 'buttons', items: [{ act: 'reset-settings', text: 'common.reset', icon: 'refresh' }], when: () => !whenLayer('shape')() },
         ],
       },
+      { title: 'panel.art', icon: 'star', fields: [{ type: 'raw', html: artButtons() }, { type: 'hint', text: 'shape.art_hint' }] },
     ], shapeSource, async (act, b, arg) => {
+      if (act === 'art') return addArt(arg);
       if (act === 'kind') {
         const l = selected();
         if (l?.type === 'shape') {

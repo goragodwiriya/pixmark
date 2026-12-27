@@ -1,11 +1,14 @@
 // Things the panels, the library and the keyboard do to the document.
 
-import { doc, addLayer, setBase, getLayer, commit, patchLayer, setDev, selection, events } from './doc.js';
+import { doc, addLayer, setBase, getLayer, commit, patchLayer, setDev, select, selected, selection, events } from './doc.js';
 import { union } from './arrange.js';
+import { ART } from './art.js';
+import { settings } from './tools.js';
+import { isEmptySlot, newSlot, startView } from './slot.js';
 import { loadImage } from './images.js';
 import { view } from './view.js';
 import { startEdit } from './text-edit.js';
-import { textMetrics, bounds } from './geometry.js';
+import { textMetrics, bounds, hitLayer } from './geometry.js';
 import { developCanvas, scaled, makeCanvas } from './develop.js';
 import { DEFAULT_TRANSFORM, DEFAULT_BACKGROUND, defaultDev } from './pixels.js';
 import { renderPicture } from './preview.js';
@@ -62,9 +65,12 @@ export function addDate(style = 'long') {
  * Put a picture on top as a layer. src is a file path or a data: URL.
  * JPEG pictures (a signature photographed on white paper, say) start in
  * "multiply" mode, which drops the white paper and keeps the ink.
+ * Dropped on an empty picture slot, or with one selected, it goes in there.
  */
 export async function placeImage(src, { at = null, version = 0, name = '' } = {}) {
   if (!doc.open) return null;
+  const slot = at ? doc.layers.findLast((l) => isEmptySlot(l) && !l.locked && hitLayer(l, at.x, at.y)) : selected();
+  if (slot && isEmptySlot(slot)) return fillSlot(slot.id, src, { version, name });
   const img = await loadImage(src, version);
   const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
   const maxW = doc.width * 0.4, maxH = doc.height * 0.4;
@@ -77,6 +83,39 @@ export async function placeImage(src, { at = null, version = 0, name = '' } = {}
     opacity: 1, blend: jpeg ? 'multiply' : 'normal', flipX: false, flipY: false,
     natW: nw, natH: nh, radius: 0, border: 0, borderColor: '#ffffff',
   }, { label: 'add image' });
+}
+
+/** Put a picture in a slot, or another one in its place. */
+export async function fillSlot(id, src, { version = 0, name = '' } = {}) {
+  const img = await loadImage(src, version);
+  const l = getLayer(id);
+  if (!l?.slot) return null;
+  const natW = img.naturalWidth || img.width, natH = img.naturalHeight || img.height;
+  Object.assign(l, {
+    src, v: version, name: name || (/^(data|blob):/.test(src) ? t('layer.pasted') : basename(src)), natW, natH, ...startView(natW, natH, l.w, l.h),
+  });
+  select(id);
+  commit('fill slot');
+  events.emit('select');
+  return l;
+}
+
+/** An empty slot in the middle of what is on screen. */
+export function addSlot() {
+  if (!doc.open) return null;
+  const p = view.visibleCentre(), size = Math.min(doc.width, doc.height) * 0.4;
+  return addLayer(newSlot(p.x, p.y, size * 1.25, size), { label: 'add slot' });
+}
+
+/** An ornament in the colour of the shapes, in the middle of what is on screen. */
+export function addArt(kind) {
+  if (!doc.open) return null;
+  const p = view.visibleCentre(), art = ART[kind];
+  const k = (Math.min(doc.width, doc.height) * 0.4) / Math.max(art.w, art.h);
+  return addLayer({
+    type: 'shape', kind, cx: p.x, cy: p.y, w: art.w * k, h: art.h * k, rot: 0,
+    fill: settings.shape.fill, fillOn: true, stroke: settings.shape.stroke, strokeWidth: 0, dash: 'solid', radius: 0, opacity: 1,
+  }, { label: 'add ornament' });
 }
 
 // ── moving every layer with the picture ────────────────────────────────────
@@ -280,7 +319,7 @@ export async function flattenAll() {
 /** Give a picture layer its own proportions back. */
 export function resetImageRatio(id) {
   const l = getLayer(id);
-  if (!l || l.type !== 'image' || !l.natW) return;
+  if (!l || l.type !== 'image' || l.slot || !l.natW) return;
   const area = l.w * l.h;
   const ratio = l.natW / l.natH;
   const h = Math.sqrt(area / ratio);

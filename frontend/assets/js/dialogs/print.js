@@ -10,7 +10,7 @@ import { $, modal, toast, toastError } from '../ui.js';
 import { splitExt, canvasToBlob, basename } from '../util.js';
 import { doc } from '../editor/doc.js';
 import { mmOf } from '../editor/design.js';
-import { finishedCanvas, writeCanvas, suggestedPath } from './save.js';
+import { finishedCanvas, writeCanvas, suggestedPath, noteEmptySlots } from './save.js';
 import { formHtml, bindForm } from '../ui/form.js';
 
 export const PAPERS = {
@@ -192,6 +192,7 @@ async function printSheet(L, url) {
 export async function printNow() {
   if (!doc.open) return;
   const prefs = loadPrefs();
+  noteEmptySlots();
   const base = await finishedCanvas('jpg', 100, '#ffffff');
   const pic = prefs.turn ? turned(base) : base;
   const blob = await canvasToBlob(pic, 'image/jpeg', 0.95);
@@ -202,6 +203,7 @@ export async function printNow() {
 export async function printDialog() {
   if (!doc.open) return;
   const prefs = loadPrefs();
+  noteEmptySlots();
   const base = await finishedCanvas('jpg', 100, '#ffffff');
   let pic = prefs.turn ? turned(base) : base;
   let L;

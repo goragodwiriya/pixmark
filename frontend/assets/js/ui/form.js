@@ -130,6 +130,11 @@ export function bindForm(root, fields, source, act) {
       const el = root.querySelector(`[data-row="${i}"]`);
       if (el) el.hidden = !f.when(source.get);
     });
+    // No heading over nothing.
+    root.querySelectorAll('.panel').forEach((p) => {
+      const rows = [...p.children].filter((c) => c.tagName !== 'H3');
+      if (rows.length) p.hidden = rows.every((c) => c.hidden);
+    });
   };
 
   root.addEventListener('input', (e) => {

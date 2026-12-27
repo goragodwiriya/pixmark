@@ -8,7 +8,7 @@ import { openDoc } from '../editor/doc.js';
 import { confirmDiscard } from '../editor/open.js';
 import { developCanvas, makeCanvas } from '../editor/develop.js';
 import { buildDesign } from '../editor/gallery.js';
-import { DESIGNS } from '../editor/gallery-pages.js';
+import { DESIGNS, KINDS, typeOf } from '../editor/gallery-pages.js';
 import { textMetrics } from '../editor/geometry.js';
 import { drawLayers } from '../editor/render.js';
 import { defaultDev } from '../editor/pixels.js';
@@ -18,7 +18,7 @@ import { PRESETS, SCREEN_DPI, bestDpi, designSize, mmOf } from '../editor/design
 import { formHtml, bindForm } from '../ui/form.js';
 
 const KEY = 'pixmark.design';
-const DEFAULTS = { start: 'ready', design: DESIGNS[0].id, unit: 'mm', w: 148, h: 210, dpi: 0, fill: 'solid', color: '#ffffff' };
+const DEFAULTS = { start: 'ready', kind: 'all', design: DESIGNS[0].id, unit: 'mm', w: 148, h: 210, dpi: 0, fill: 'solid', color: '#ffffff' };
 
 function lastUsed() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
@@ -40,16 +40,18 @@ function presetsHtml(unit) {
 
 // ── ready-made designs ─────────────────────────────────────────────────────
 
-const KINDS = ['card', 'print', 'post'];
 const THUMB = 300; // px, the longer side
 
 const fill = (design, width) => buildDesign(design, { width, lang, newId: uid, measure: textMetrics });
 
 function galleryHtml() {
-  return KINDS.map((kind) => `<h4>${escapeHtml(t(`gallery.${kind}`))}</h4>
-    <div class="gallery">${DESIGNS.filter((d) => d.kind === kind).map((d) => `
-      <button type="button" class="preset" data-design="${d.id}"><span class="thumb"></span>
-        <b>${escapeHtml(t(`gallery.${d.id}`))}</b><small>${d.w} × ${d.h} ${escapeHtml(d.unit === 'mm' ? t('design.mm') : 'px')}</small></button>`).join('')}</div>`).join('');
+  const card = (d, i, name) => `
+    <button type="button" class="preset" data-design="${d.id}" aria-label="${escapeHtml(`${name} ${i + 1}`)}"><span class="thumb"></span>
+      <small>${d.w} × ${d.h} ${escapeHtml(d.unit === 'mm' ? t('design.mm') : 'px')}</small></button>`;
+  return Object.entries(KINDS).map(([kind, types]) => `<section data-kind-of="${kind}">${types.map((type) => {
+    const name = t(`gallery.${type}`);
+    return `<h4>${escapeHtml(name)}</h4><div class="gallery">${DESIGNS.filter((d) => typeOf(d) === type).map((d, i) => card(d, i, name)).join('')}</div>`;
+  }).join('')}</section>`).join('');
 }
 
 async function thumbnail(design) {
@@ -61,7 +63,7 @@ async function thumbnail(design) {
   const page = await developCanvas(makeCanvas(W, H), W, H, dev);
   const out = makeCanvas(W, H), ctx = out.getContext('2d');
   ctx.drawImage(page, 0, 0);
-  drawLayers(ctx, layers, { W, H, base: page });
+  drawLayers(ctx, layers, { W, H, base: page, slots: '' });
   return out;
 }
 
@@ -69,7 +71,7 @@ async function thumbnail(design) {
 export function openDesign(id) {
   const design = DESIGNS.find((d) => d.id === id);
   const { width, height, dpi } = designSize({ ...design, dpi: bestDpi(design.w, design.h) });
-  createDesign({ width, height, dpi, name: t(`gallery.${id}`), ...fill(design, width) });
+  createDesign({ width, height, dpi, name: t(`gallery.${typeOf(design)}`), ...fill(design, width) });
 }
 
 // ── the page ───────────────────────────────────────────────────────────────
@@ -109,10 +111,12 @@ function wireGallery(root, s, close) {
 export async function newDesign() {
   const s = lastUsed();
   if (!DESIGNS.some((d) => d.id === s.design)) s.design = DESIGNS[0].id;
+  if (!KINDS[s.kind]) s.kind = 'all';
   const empty = (g) => g('start') === 'empty';
   const { html, fields } = formHtml([{
     fields: [
       { type: 'seg', key: 'start', wide: true, options: [['ready', 'design.ready'], ['empty', 'design.empty']] },
+      { type: 'seg', key: 'kind', wide: true, options: ['all', ...Object.keys(KINDS)].map((k) => [k, `gallery.${k}`]), when: (g) => !empty(g) },
       { type: 'raw', html: `<div data-gallery>${galleryHtml()}</div>`, when: (g) => !empty(g) },
       { type: 'seg', key: 'unit', label: 'design.unit', options: [['mm', 'design.print'], ['px', 'design.screen']], when: empty },
       { type: 'raw', html: '<div class="presets" data-presets></div>', when: empty },
@@ -150,6 +154,7 @@ export async function newDesign() {
         info.textContent = d.error ? t(`design.too_${d.error}`)
           : `${d.width} × ${d.height} px${s.unit === 'mm' ? ` · ${d.dpi} dpi` : ''}`;
         info.classList.toggle('warn', !!d.error);
+        root.querySelectorAll('[data-kind-of]').forEach((el) => { el.hidden = s.kind !== 'all' && el.dataset.kindOf !== s.kind; });
       };
       const sync = bindForm(root, fields, {
         get: (k) => s[k],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildDesign, cardYear, words } from '../frontend/assets/js/editor/gallery.js';
-import { DESIGNS } from '../frontend/assets/js/editor/gallery-pages.js';
+import { DESIGNS, KINDS, typeOf } from '../frontend/assets/js/editor/gallery-pages.js';
 import { PRESETS } from '../frontend/assets/js/editor/design.js';
 import { readDocument } from '../frontend/assets/js/editor/project-format.js';
 
@@ -16,7 +16,7 @@ test('every design: a size that is offered, a name, whole layers that survive a 
   for (const d of DESIGNS) {
     assert.ok(PRESETS[d.unit].some(([, w, h]) => w === d.w && h === d.h), `${d.id}: size`);
     for (const lang of ['th', 'en']) {
-      assert.ok(names[lang][`gallery.${d.id}`] && names[lang][`gallery.${d.kind}`], `${d.id}: name in ${lang}`);
+      assert.ok(names[lang][`gallery.${typeOf(d)}`], `${d.id}: name in ${lang}`);
       const { background, layers } = build(d, { lang });
       assert.ok(layers.length > 3 && layers.some((l) => l.type === 'text'), d.id);
       const back = readDocument({ format: 'pixmark', version: 1, width: 10, height: 10, base: 'b', dev: { background }, layers: structuredClone(layers) }, {
@@ -28,6 +28,13 @@ test('every design: a size that is offered, a name, whole layers that survive a 
       assert.deepEqual(back.layers.map(bare), layers.map(bare), d.id);
     }
   }
+});
+
+test('at least three designs of every type, under a named kind', () => {
+  const types = Object.values(KINDS).flat();
+  assert.deepEqual([...new Set(DESIGNS.map(typeOf))].sort(), [...types].sort());
+  for (const type of types) assert.ok(DESIGNS.filter((d) => typeOf(d) === type).length >= 3, type);
+  for (const kind of Object.keys(KINDS)) for (const lang of ['th', 'en']) assert.ok(names[lang][`gallery.${kind}`], kind);
 });
 
 test('text shrinks to its place and stands on the edge it is aligned to', () => {

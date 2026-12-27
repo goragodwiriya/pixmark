@@ -348,10 +348,11 @@ body:has(#modalRoot > .modal-back) .toast.ok { display: none; }
 .estimate b { color: var(--text); font-variant-numeric: tabular-nums; }
 .path-hint { word-break: break-all; margin: -4px 0 8px; }
 
-.kind-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+.kind-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
 .kind-grid.tools5 { grid-template-columns: repeat(3, 1fr); }
 .kind { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); cursor: pointer; font-size: 11px; color: var(--muted); }
 .kind span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-grid .art { width: 40px; height: 40px; color: var(--text); }
 .kind:hover { color: var(--text); border-color: var(--accent); }
 .kind.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .purpose-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 10px; }
@@ -490,7 +491,7 @@ body:has(#modalRoot > .modal-back) .toast.ok { display: none; }
 .preset small { color: var(--muted); font-size: 11.5px; }
 /* A long dialog: the button stays in sight. */
 .modal:has(.design-dlg) footer { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 2px 0 14px; }
-.preset .thumb { height: 150px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
-.preset .thumb canvas { max-width: 134px; max-height: 146px; border-radius: 2px; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 2px 0 14px; }
+.preset .thumb { height: 200px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.preset .thumb canvas { max-width: 206px; max-height: 196px; border-radius: 2px; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
 #saveMenu { min-width: 290px; }

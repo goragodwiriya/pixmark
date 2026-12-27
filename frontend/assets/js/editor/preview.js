@@ -131,9 +131,10 @@ export async function developed(scale = 1) {
 /**
  * The finished picture: developed, with every layer on it.
  * opts: { scale (1 = full size), background (CSS colour for formats without
- * transparency), crop {x, y, w, h} (picture pixels), layers (default doc.layers) }
+ * transparency), crop {x, y, w, h} (picture pixels), layers (default
+ * doc.layers), slots (see drawLayers) }
  */
-export async function renderPicture({ scale = 1, background = null, crop = null, layers = doc.layers } = {}) {
+export async function renderPicture({ scale = 1, background = null, crop = null, layers = doc.layers, slots } = {}) {
   await ready(layers);
   const W = doc.width, H = doc.height;
   const base = await developed(scale > 1 ? 1 : scale);
@@ -152,6 +153,6 @@ export async function renderPicture({ scale = 1, background = null, crop = null,
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
-  drawLayers(ctx, layers, { W, H, base });
+  drawLayers(ctx, layers, { W, H, base, slots });
   return out;
 }

@@ -31,6 +31,8 @@ import { previewFor, previewEvents } from './preview.js';
 import { tool, setTool, toolEvents, settings, newShape, newLine, newNote, strokeSettings, eraserSize } from './tools.js';
 import { fontEvents } from '../fonts.js';
 import { clamp, emitter } from '../util.js';
+import { t } from '../i18n.js';
+import { isEmptySlot } from './slot.js';
 import { isEditing, commitEdit, startEdit, positionEditor } from './text-edit.js';
 
 export const viewEvents = emitter(); // zoom, crop, dblclick-empty, text-at, pick, aids
@@ -318,7 +320,7 @@ function render() {
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.clip();
-    drawLayers(ctx, doc.layers, { skipId: doc.editingId, W, H, base: pv.canvas });
+    drawLayers(ctx, doc.layers, { skipId: doc.editingId, W, H, base: pv.canvas, slots: t('slot.hint') });
     drawLiveStroke(ctx);
   }
   ctx.restore();
@@ -701,7 +703,7 @@ function drawNavigator(pv) {
   ctx.drawImage(src, 0, 0, w, h);
   ctx.save();
   ctx.scale(k, k);
-  drawLayers(ctx, doc.layers, { W: doc.width, H: doc.height, base: pv?.canvas || doc.base });
+  drawLayers(ctx, doc.layers, { W: doc.width, H: doc.height, base: pv?.canvas || doc.base, slots: '' });
   ctx.restore();
   const a = toWorld(0, 0), b = toWorld(v.w, v.h);
   const x = clamp(a.x * k, 0, w), y = clamp(a.y * k, 0, h);
@@ -1221,7 +1223,7 @@ function moveLayers(e, d, p) {
 
 /** Corners keep the shape for pictures and strokes (Shift frees it); shapes the other way round. */
 function keepsRatio(l, e) {
-  if (l.type === 'image' || l.type === 'path') return !e.shiftKey;
+  if ((l.type === 'image' && !l.slot) || l.type === 'path') return !e.shiftKey;
   return e.shiftKey;
 }
 
@@ -1303,6 +1305,11 @@ function onDoubleClick(e) {
   const hit = layerAt(doc.layers, p.x, p.y, 3 / v.zoom);
   if (hit && hit.type === 'text' && !hit.locked) {
     startEdit(hit.id);
+    return;
+  }
+  if (hit && isEmptySlot(hit) && !hit.locked) {
+    select(hit.id);
+    viewEvents.emit('fill-slot', hit);
     return;
   }
   if (hit) {

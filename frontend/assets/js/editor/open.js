@@ -8,7 +8,7 @@ import { $, modal, toast, toastError, confirmDialog } from '../ui.js';
 import { basename, base64ToBlob, blobToBase64, blobToDataURL, escapeHtml, isProjectFile } from '../util.js';
 import { doc, openDoc, isDirty } from './doc.js';
 import { loadImage } from './images.js';
-import { placeImage } from './actions.js';
+import { placeImage, fillSlot } from './actions.js';
 import { view } from './view.js';
 import { isEditing, commitEdit } from './text-edit.js';
 import { loadProject } from './project.js';
@@ -73,6 +73,14 @@ export async function openDialog() {
  * Pick pictures to put on top. With returnOnly the first one is returned as
  * {src, v, name} instead (the watermark panel).
  */
+/** Choose the picture of a slot. */
+export async function pickForSlot(id) {
+  try {
+    const p = await pickImages({ single: true, returnOnly: true });
+    if (p) await fillSlot(id, p.src, { version: p.v, name: p.name });
+  } catch (err) { toastError(err); }
+}
+
 export async function pickImages({ single = false, returnOnly = false } = {}) {
   if (!doc.open && !returnOnly) return null;
   if (app.mode === 'serve') {
@@ -106,7 +114,7 @@ export async function pickImages({ single = false, returnOnly = false } = {}) {
   let i = 0;
   for (const path of paths) {
     const c = view.visibleCentre();
-    await placeImage(path, { at: { x: c.x + i * 24, y: c.y + i * 24 } });
+    await placeImage(path, { at: i ? { x: c.x + i * 24, y: c.y + i * 24 } : null });
     i++;
   }
   return true;

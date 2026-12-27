@@ -64,7 +64,7 @@ export function cleanSignature(src, { threshold = 190, ink = null, trim = true }
 
 export async function openSignatureDialog(layerId) {
   const l = getLayer(layerId);
-  if (!l || l.type !== 'image') return;
+  if (!l || l.type !== 'image' || !l.src) return;
   let img;
   try { img = await loadImage(l.src, l.v); } catch (err) { return toastError(err); }
 
@@ -108,6 +108,12 @@ export async function openSignatureDialog(layerId) {
   const replace = (newSrc, version, name) => {
     const target = getLayer(layerId);
     if (!target || !result) return;
+    if (target.slot) {
+      Object.assign(target, { src: newSrc, v: version, name, natW: result.box.w, natH: result.box.h });
+      commit('clean signature');
+      events.emit('select');
+      return;
+    }
     const s = target.w / src.width; // layer px per working px
     const bx = result.box;
     let dx = (bx.x + bx.w / 2 - src.width / 2) * s;

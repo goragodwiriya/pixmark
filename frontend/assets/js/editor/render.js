@@ -4,6 +4,8 @@
 import { DEG, textMetrics, layerSize, watermarkBox, lineLength, lineAngle, rotate } from './geometry.js';
 import { imageFor, imageFailed } from './images.js';
 import { fontStack } from '../fonts.js';
+import { drawArt, isArt } from './art.js';
+import { coverRect } from './slot.js';
 
 const BLEND = {
   normal: 'source-over', multiply: 'multiply', darken: 'darken', screen: 'screen',
@@ -35,7 +37,8 @@ export function contrastOn(hex) {
 
 /**
  * Draw every layer. ctx must already be in picture coordinates.
- * opts: {W, H, base (developed picture, for blur/pixelate areas), skipId}
+ * opts: {W, H, base (developed picture, for blur/pixelate areas), skipId,
+ * slots: show empty picture slots, with this text in them ('' for none)}
  */
 export function drawLayers(ctx, layers, opts = {}) {
   const byId = new Map(layers.map((l) => [l.id, l]));
@@ -57,7 +60,7 @@ export function drawLayer(ctx, l, opts = {}) {
   ctx.translate(l.cx, l.cy);
   if (l.rot) ctx.rotate(l.rot * DEG);
   ctx.globalAlpha = l.opacity ?? 1;
-  if (l.type === 'image') drawImageLayer(ctx, l);
+  if (l.type === 'image') drawImageLayer(ctx, l, opts);
   else if (l.type === 'text') drawTextLayer(ctx, l);
   else if (l.type === 'shape') drawShape(ctx, l, opts);
   else if (l.type === 'path') drawPath(ctx, l);
@@ -77,7 +80,60 @@ function missing(ctx, w, h) {
   ctx.stroke();
 }
 
-function drawImageLayer(ctx, l) {
+/** The outline of a picture that is not a plain rectangle. */
+const masked = (l) => !!l.mask && l.mask !== 'rect';
+
+/** An empty picture slot: a figure where the picture will be. */
+function drawSlot(ctx, l, text) {
+  const { w, h } = l, s = Math.min(w, h);
+  ctx.save();
+  shapePath(ctx, l.mask || 'rect', w, h, l);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  g.addColorStop(0, '#e6eaf0');
+  g.addColorStop(1, '#c5ccd8');
+  ctx.fillStyle = g;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = '#a3adbd';
+  ctx.beginPath();
+  if (l.slot === 'person') {
+    ctx.ellipse(0, -h * 0.1, s * 0.17, s * 0.21, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, h / 2 + s * 0.04, s * 0.38, h * 0.4 - s * 0.1, 0, 0, Math.PI * 2);
+  } else {
+    const u = s * 0.3;
+    ctx.moveTo(-u, u * 0.62);
+    ctx.lineTo(-u * 0.3, -u * 0.3); ctx.lineTo(u * 0.12, u * 0.24); ctx.lineTo(u * 0.4, -u * 0.06); ctx.lineTo(u, u * 0.62);
+    ctx.closePath();
+    ctx.moveTo(u * 0.72, -u * 0.5);
+    ctx.arc(u * 0.52, -u * 0.5, u * 0.2, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  if (text) {
+    ctx.font = `600 ${Math.min(w * 0.085, h * 0.1)}px ${fontStack('Sarabun')}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#3d4656';
+    ctx.fillText(text, 0, h * 0.3, w * 0.86);
+  }
+  ctx.restore();
+}
+
+function drawBorder(ctx, l) {
+  if (!(l.border > 0)) return;
+  ctx.lineWidth = l.border;
+  ctx.strokeStyle = l.borderColor || '#ffffff';
+  ctx.lineJoin = 'round';
+  shapePath(ctx, l.mask || 'rect', l.w, l.h, l);
+  ctx.stroke();
+}
+
+function drawImageLayer(ctx, l, opts) {
+  if (!l.src) {
+    if (!l.slot || opts.slots === undefined) return;
+    drawSlot(ctx, l, opts.slots);
+    drawBorder(ctx, l);
+    return;
+  }
   const img = imageFor(l.src, l.v);
   if (!img) {
     // A missing file: a red cross where it was, never a silent gap.
@@ -88,6 +144,19 @@ function drawImageLayer(ctx, l) {
   if (l.flipX || l.flipY) ctx.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  if (l.slot || masked(l)) {
+    ctx.save();
+    shapePath(ctx, l.mask || 'rect', l.w, l.h, l);
+    ctx.clip();
+    if (l.slot) {
+      const r = coverRect(img.naturalWidth || img.width, img.naturalHeight || img.height, l.w, l.h, l);
+      ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, -l.w / 2, -l.h / 2, l.w, l.h);
+    } else ctx.drawImage(img, -l.w / 2, -l.h / 2, l.w, l.h);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+    drawBorder(ctx, l);
+    return;
+  }
   if (l.radius > 0) {
     ctx.beginPath();
     ctx.roundRect(-l.w / 2, -l.h / 2, l.w, l.h, Math.min(l.w, l.h) * (l.radius / 200));
@@ -155,7 +224,9 @@ function drawTextLayer(ctx, l) {
 
 // ── shapes ─────────────────────────────────────────────────────────────────
 
-export const SHAPE_KINDS = ['rect', 'roundrect', 'ellipse', 'triangle', 'polygon', 'hexagon', 'star', 'heart', 'bubble', 'pin', 'check', 'cross', 'pixelate', 'blur'];
+export const SHAPE_KINDS = ['rect', 'roundrect', 'ellipse', 'triangle', 'polygon', 'hexagon', 'star', 'heart', 'arch', 'bubble', 'pin', 'check', 'cross', 'pixelate', 'blur'];
+/** Outlines a picture can be cut to. */
+export const MASKS = ['rect', 'ellipse', 'arch', 'hexagon', 'heart', 'star'];
 const STROKED_KINDS = new Set(['check', 'cross']);
 export const REGION_KINDS = new Set(['pixelate', 'blur']);
 
@@ -198,6 +269,16 @@ export function shapePath(ctx, kind, w, h, l = {}) {
       ctx.bezierCurveTo(-w / 2, -h / 2 - h * 0.02, -w * 0.06, -h / 2, 0, top - h * 0.02);
       ctx.bezierCurveTo(w * 0.06, -h / 2, w / 2, -h / 2 - h * 0.02, w / 2, top);
       ctx.bezierCurveTo(w / 2, h * 0.12, w * 0.12, h * 0.32, 0, h / 2);
+      ctx.closePath();
+      break;
+    }
+    case 'arch': {
+      // A doorway: round on top, as tall a half circle as fits.
+      const r = Math.min(w / 2, h);
+      ctx.moveTo(-w / 2, h / 2);
+      ctx.lineTo(-w / 2, -h / 2 + r);
+      ctx.ellipse(0, -h / 2 + r, w / 2, r, 0, Math.PI, Math.PI * 2);
+      ctx.lineTo(w / 2, h / 2);
       ctx.closePath();
       break;
     }
@@ -294,6 +375,7 @@ function drawRegion(ctx, l, opts) {
 
 function drawShape(ctx, l, opts) {
   const { w, h } = layerSize(l);
+  if (isArt(l.kind)) return drawArt(ctx, l.kind, w, h, l.fill || '#e53935');
   if (REGION_KINDS.has(l.kind)) {
     drawRegion(ctx, l, opts);
     if (l.strokeWidth > 0) {

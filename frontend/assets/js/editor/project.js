@@ -119,7 +119,7 @@ export async function saveProject({ as = false } = {}) {
     const dev = structuredClone(doc.dev);
     const layers = structuredClone(doc.layers);
 
-    const small = await renderPicture({ scale: Math.min(1, PREVIEW_LONG / Math.max(width, height)) });
+    const small = await renderPicture({ scale: Math.min(1, PREVIEW_LONG / Math.max(width, height)), slots: '' });
     const preview = await blobToBase64(await canvasToBlob(small, 'image/png'));
     const pack = packer();
     const from = originOf(base);

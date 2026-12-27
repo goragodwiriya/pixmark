@@ -1,6 +1,7 @@
 // Shapes of layers: text measuring, rotated boxes, lines, hit testing.
 
 import { fontStack } from '../fonts.js';
+import { ART, isArt } from './art.js';
 
 export const DEG = Math.PI / 180;
 
@@ -155,6 +156,8 @@ export function hitLayer(l, x, y, tolerance = 0) {
     }
     return pts.length === 2 && Math.hypot(p.x - pts[0] * w, p.y - pts[1] * h) <= r;
   }
+  // What is inside a round ornament can be reached through it.
+  if (l.type === 'shape' && isArt(l.kind) && Math.hypot(p.x / (w / 2), p.y / (h / 2)) < (ART[l.kind].hole || 0)) return false;
   const hollow = (l.type === 'shape' && l.fillOn === false && RING_KINDS.has(l.kind))
     || (l.type === 'note' && l.fill === 'none');
   if (hollow) {

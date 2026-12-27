@@ -15,7 +15,7 @@ import { initTextEditor, isEditing, commitEdit, startEdit } from './editor/text-
 import * as picked from './editor/selection.js';
 import { addText, addDate, placeImage, rotateBase, applyCrop, smartCopyCanvas } from './editor/actions.js';
 import {
-  openPath, openBlob, openDialog, pickImages, openUrl, pastePicture, pasteFromClipboard, confirmDiscard,
+  openPath, openBlob, openDialog, pickImages, pickForSlot, openUrl, pastePicture, pasteFromClipboard, confirmDiscard,
 } from './editor/open.js';
 import { saveProject } from './editor/project.js';
 import { previewEvents } from './editor/preview.js';
@@ -50,7 +50,8 @@ function wireFileDrop() {
       if (work) return openPath(work.path);
       if (!doc.open || !onStage) return openPath(files[0].path, files[0].mod);
       const at = view.clientToWorld(x, y);
-      files.forEach((f, i) => placeImage(f.path, { version: f.mod, at: { x: at.x + i * 24, y: at.y + i * 24 }, name: f.name }));
+      // One after the other: the first may fill the empty slot under the pointer.
+      for (const [i, f] of files.entries()) await placeImage(f.path, { version: f.mod, at: { x: at.x + i * 24, y: at.y + i * 24 }, name: f.name });
     } catch (err) { toastError(err); }
   }, false);
 
@@ -346,6 +347,7 @@ function wireTopbar() {
   viewEvents.on('dblclick-layer', (l) => {
     if (l.type === 'image') showPanel('image');
   });
+  viewEvents.on('fill-slot', (l) => pickForSlot(l.id));
   viewEvents.on('pick', async ({ hex }) => {
     setSetting('draw', 'color', hex);
     const l = selected();

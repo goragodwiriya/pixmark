@@ -32,7 +32,7 @@ export function layerName(l) {
   if (l.name) return l.name;
   switch (l.type) {
     case 'text': return (l.text || '').split('\n')[0].slice(0, 40) || t('layer.text');
-    case 'image': return t('layer.image');
+    case 'image': return t(l.slot ? 'layer.slot' : 'layer.image');
     case 'shape': return `${t(`shape.${l.kind}`)}${l.number ? ` ${l.number}` : ''}`;
     case 'line': return `${t(l.endCap === 'arrow' || l.startCap === 'arrow' ? 'line.arrow' : 'line.line')}${l.number ? ` ${l.number}` : ''}`;
     case 'note': return l.label || t(`note.${l.purpose}`);

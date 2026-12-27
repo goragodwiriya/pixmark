@@ -6,6 +6,7 @@
 // All of it is ordinary layers: nothing here is special once it is open.
 
 import { renew, scaled } from './arrange.js';
+import { newSlot } from './slot.js';
 
 const TEXT = {
   type: 'text', rot: 0, font: 'Sarabun', bold: false, italic: false, align: 'center', stroke: 0, strokeColor: '#ffffff',
@@ -30,6 +31,9 @@ export const box = (x, y, w, h, fill, more) => shape('rect', x + w / 2, y + h / 
 /** An outline, by its top left corner. */
 export const frame = (x, y, w, h, stroke, strokeWidth, more = {}) => box(x, y, w, h, '#ffffff', { fillOn: false, stroke, strokeWidth, ...more });
 export const rule = (x1, y1, x2, y2, color, width, more = {}) => ({ ...LINE, x1, y1, x2, y2, color, width, ...more });
+
+/** A place for a picture, by its centre. */
+export const slot = newSlot;
 
 /**
  * Text around y. x is its middle, or the edge it is aligned to; max: the
