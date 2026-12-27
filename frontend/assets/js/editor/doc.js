@@ -11,12 +11,13 @@
 //   open     a new picture was opened (or closed)
 //   change   anything visible changed - redraw
 //   dev      the develop settings changed
-//   select   the selected layer changed
+//   select   the selected layers changed
 //   history  undo/redo/dirty state changed
 //   restore  the state was replaced by undo/redo/history
 
 import { emitter, uid } from '../util.js';
 import { defaultDev } from './pixels.js';
+import { settled, tidyGroups } from './arrange.js';
 
 export const events = emitter();
 
@@ -35,7 +36,10 @@ export const doc = {
   height: 0,
   dev: defaultDev(),
   layers: [],
-  selectedId: null,
+  selectedIds: [],
+  // The one selected layer; null when there are none or several.
+  get selectedId() { return this.selectedIds.length === 1 ? this.selectedIds[0] : null; },
+  set selectedId(id) { this.selectedIds = id ? [id] : []; },
   editingId: null, // the text layer being typed into (drawn by the textarea)
   history: [],
   index: -1,
@@ -88,12 +92,19 @@ export function closeDoc() {
 export const docFile = () => doc.path || doc.project;
 
 export const getLayer = (id) => doc.layers.find((l) => l.id === id) || null;
+/** The selected layer when it is the only one. */
 export const selected = () => getLayer(doc.selectedId);
+/** All selected layers, in the order of the layers. */
+export const selection = () => doc.layers.filter((l) => doc.selectedIds.includes(l.id));
 
-export function select(id) {
-  if (doc.selectedId === id) return;
-  doc.selectedId = id;
-  events.emit('select');
+export function select(id) { selectMany(id ? [id] : []); }
+
+/** keepPanel: the side panel stays as it is (picking in the layers list). */
+export function selectMany(ids, { keepPanel = false } = {}) {
+  const now = doc.selectedIds;
+  if (ids.length === now.length && ids.every((id) => now.includes(id))) return;
+  doc.selectedIds = [...ids];
+  events.emit('select', { keepPanel });
   events.emit('change');
 }
 
@@ -122,7 +133,7 @@ export function removeLayer(id, { record = true } = {}) {
   doc.layers = doc.layers.filter((l) => l.id !== id);
   if (doc.layers.length === before) return;
   for (const l of doc.layers) if (l.connect === id) l.connect = null;
-  if (doc.selectedId === id) doc.selectedId = null;
+  doc.selectedIds = doc.selectedIds.filter((x) => x !== id);
   if (record) commit('remove');
   events.emit('select');
   events.emit('change');
@@ -133,39 +144,9 @@ export function translateLayer(l, dx, dy) {
   if (l.type === 'line') { l.x1 += dx; l.y1 += dy; l.x2 += dx; l.y2 += dy; } else { l.cx += dx; l.cy += dy; }
 }
 
-export function duplicateLayer(id) {
-  const l = getLayer(id);
-  if (!l) return null;
-  const copy = { ...clone(l), id: uid() };
-  if (copy.number) copy.number = nextNumber();
-  translateLayer(copy, 20, 20);
-  return addLayer(copy, { label: 'duplicate' });
-}
-
 /** The next number for numbered shapes and arrows. */
 export function nextNumber() {
   return doc.layers.reduce((n, l) => Math.max(n, l.number || 0), 0) + 1;
-}
-
-/** where: up | down | top | bottom */
-export function moveLayer(id, where) {
-  const i = doc.layers.findIndex((l) => l.id === id);
-  if (i < 0) return;
-  const [l] = doc.layers.splice(i, 1);
-  const j = { up: Math.min(doc.layers.length, i + 1), down: Math.max(0, i - 1), top: doc.layers.length, bottom: 0 }[where];
-  doc.layers.splice(j, 0, l);
-  if (j !== i) commit('order');
-  events.emit('change');
-}
-
-/** Put a layer at position `to` of the list (0 = bottom). */
-export function reorderLayer(id, to) {
-  const i = doc.layers.findIndex((l) => l.id === id);
-  if (i < 0) return;
-  const [l] = doc.layers.splice(i, 1);
-  doc.layers.splice(Math.max(0, Math.min(doc.layers.length, to)), 0, l);
-  if (to !== i) commit('order');
-  events.emit('change');
 }
 
 // ── develop settings ───────────────────────────────────────────────────────
@@ -182,6 +163,7 @@ export function setDev(change) {
 /** Record the current state as one undo step. */
 export function commit(label = 'edit') {
   if (!doc.open) return;
+  tidyGroups(doc.layers);
   // Editing after Undo discards the redo branch, including any save on it.
   if (doc.savedIndex > doc.index) doc.savedIndex = -1;
   doc.history = doc.history.slice(0, doc.index + 1);
@@ -207,7 +189,7 @@ function restore(i) {
   doc.height = s.height;
   doc.dpi = s.dpi;
   doc.index = i;
-  if (!getLayer(doc.selectedId)) doc.selectedId = null;
+  doc.selectedIds = settled(doc.layers, doc.selectedIds);
   events.emit('restore', { baseChanged });
   events.emit('dev');
   events.emit('select');

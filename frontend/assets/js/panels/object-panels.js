@@ -9,6 +9,8 @@ import { icon, toast, toastError } from '../ui.js';
 import { escapeHtml, thaiDate, debounce } from '../util.js';
 import { doc, events, selected, select, commit, addLayer, removeLayer, getLayer } from '../editor/doc.js';
 import { setText, normaliseAngle, lineLength } from '../editor/geometry.js';
+import * as picked from '../editor/selection.js';
+import { ALIGN_BUTTONS } from './arrange-section.js';
 import { registerPanel, formPanel, layerSource, numberedMap, showPanel } from './rail.js';
 import { settings, setSetting, setTool, tool, newWatermark, resetSettings } from '../editor/tools.js';
 import { addText, addDate, rememberTextStyle, resetImageRatio } from '../editor/actions.js';
@@ -36,16 +38,18 @@ const layerActions = {
   ],
 };
 
+/** The same place on the picture for any layer: its edges and its centre. */
+const alignActions = { type: 'buttons', items: ALIGN_BUTTONS.map(([kind, ic]) => ({ act: `align-${kind}`, icon: ic, title: `arrange.page_${kind}` })) };
+
 async function layerAct(act) {
   const l = selected();
   if (!l) return false;
-  const { moveLayer, duplicateLayer } = await import('../editor/doc.js');
+  if (act.startsWith('align-')) { picked.align(act.slice(6), { toPage: true }); return true; }
   switch (act) {
-    case 'up': moveLayer(l.id, 'up'); return true;
-    case 'down': moveLayer(l.id, 'down'); return true;
-    case 'duplicate': duplicateLayer(l.id); return true;
-    case 'lock': l.locked = !l.locked; commit('lock'); events.emit('select'); return true;
-    case 'delete': removeLayer(l.id); return true;
+    case 'up': case 'down': picked.order(act); return true;
+    case 'duplicate': picked.duplicate(); return true;
+    case 'lock': picked.toggleFlag([l], 'locked'); return true;
+    case 'delete': picked.remove(); return true;
     case 'rot0': l.rot = 0; commit('rotate'); return true;
     case 'deselect': select(null); return true;
   }
@@ -117,6 +121,7 @@ registerPanel({
     {
       fields: [
         ...common([{ type: 'number', key: 'rot', label: 'props.rotation', min: -180, max: 180, unit: '°', when: whenLayer('text') }]).map((f) => ({ ...f, when: whenLayer('text') })),
+        { ...alignActions, when: whenLayer('text') },
         { ...layerActions, when: whenLayer('text') },
       ],
       cls: 'only-layer',
@@ -176,6 +181,7 @@ registerPanel({
       cls: 'only-layer',
       fields: [
         ...common([{ type: 'number', key: 'rot', label: 'props.rotation', min: -180, max: 180, unit: '°' }]).map((f) => ({ ...f, when: whenLayer('image') })),
+        { ...alignActions, when: whenLayer('image') },
         { ...layerActions, when: whenLayer('image') },
       ],
     },
@@ -259,6 +265,7 @@ registerPanel({
           { type: 'number', key: 'number', label: 'shape.number', min: 1, max: 999, when: (g) => !!selected()?.number },
           ...common(),
           { type: 'number', key: 'rot', label: 'props.rotation', min: -180, max: 180, unit: '°', when: whenLayer('shape') },
+          { ...alignActions, when: whenLayer('shape') },
           { ...layerActions, when: whenLayer('shape') },
           { type: 'buttons', items: [{ act: 'reset-settings', text: 'common.reset', icon: 'refresh' }], when: () => !whenLayer('shape')() },
         ],
@@ -330,6 +337,7 @@ registerPanel({
         { type: 'number', key: 'length', label: 'line.length', min: 0, step: 0.1, when: (g) => whenLayer('line')() && g('showLength') },
         { type: 'hint', text: 'line.length_hint', when: (g) => whenLayer('line')() && g('showLength') },
         ...common(),
+        { ...alignActions, when: whenLayer('line') },
         { ...layerActions, items: layerActions.items.filter((i) => i.act !== 'rot0'), when: whenLayer('line') },
       ],
     },
@@ -389,6 +397,7 @@ registerPanel({
           { type: 'text', key: 'label', label: 'note.label', placeholder: 'note.label_ph' },
           { type: 'raw', html: `<div class="row"><label>${escapeHtml(t('note.connect'))}</label><select class="grow" data-key="connect" data-connect></select></div>`, when: whenLayer('note') },
           ...common(),
+          { ...alignActions, when: whenLayer('note') },
           { ...layerActions, when: whenLayer('note') },
         ],
       },
@@ -437,6 +446,7 @@ registerPanel({
           ...common(),
           { type: 'number', key: 'eraser', label: 'draw.eraser_size', min: 1, max: 1000, unit: 'px', when: () => tool() === 'erase' && !whenLayer('path')() },
           { type: 'hint', text: 'draw.hint' },
+          { ...alignActions, when: whenLayer('path') },
           { ...layerActions, when: whenLayer('path') },
           { type: 'buttons', items: [
             { act: 'done', text: 'draw.done', icon: 'check' },

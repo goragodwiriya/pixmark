@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { icon, toast, toastError, promptDialog, confirmDialog } from '../ui.js';
 import { escapeHtml, fillTokens, uid } from '../util.js';
 import { doc, events, addLayer, commit, select } from '../editor/doc.js';
+import { renew } from '../editor/arrange.js';
 import { loadImage } from '../editor/images.js';
 
 let root = null;
@@ -55,7 +56,8 @@ function serialise() {
     if ((l.type === 'image' || l.type === 'watermark') && l.src && /^(data|blob):/.test(l.src)) {
       return { error: t('tpl.unsaved_image', { name: l.name || '' }) };
     }
-    const { id, v, ...rest } = l;
+    // The id is only kept to tie arrows of notes to each other.
+    const { v, ...rest } = l;
     out.push({ ...rest, W: doc.width, H: doc.height });
   }
   return { layers: out };
@@ -94,7 +96,7 @@ export async function templateLayers(tp, W, H) {
   const missing = [];
   for (const item of tp.layers || []) {
     const l = fitLayer(structuredClone(item), W, H);
-    l.id = uid();
+    l.id ||= uid();
     if (l.type === 'text') l.text = fillTokens(l.text);
     if ((l.type === 'image' || (l.type === 'watermark' && l.mode === 'image')) && l.src) {
       try {
@@ -109,7 +111,8 @@ export async function templateLayers(tp, W, H) {
     }
     layers.push(l);
   }
-  return { layers, missing };
+  for (const l of layers) if (l.connect && !layers.some((x) => x.id === l.connect)) l.connect = null;
+  return { layers: renew(layers, uid), missing };
 }
 
 async function saveTemplate(existing = null) {

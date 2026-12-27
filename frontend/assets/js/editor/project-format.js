@@ -4,6 +4,8 @@
 // {format, version, width, height, dpi, dev, base, layers}: pictures are
 // named by their entry in the file ("images/0.png"), never by a path.
 
+import { tidyGroups } from './arrange.js';
+
 export const FORMAT = 'pixmark';
 export const VERSION = 1;
 
@@ -88,6 +90,14 @@ export function readDocument(raw, { defaults, newId, pictures }) {
     if (typeof item.id === 'string') ids.set(item.id, l.id);
     layers.push(l);
   }
+  const groups = new Map();
+  for (const l of layers) {
+    if (!('group' in l)) continue;
+    if (typeof l.group !== 'string' || !l.group) { delete l.group; continue; }
+    if (!groups.has(l.group)) groups.set(l.group, newId());
+    l.group = groups.get(l.group);
+  }
+  tidyGroups(layers);
   for (const l of layers) if ('connect' in l) l.connect = ids.get(l.connect) || null;
 
   const dpi = raw.dpi > 0 && raw.dpi <= 2400 ? raw.dpi : 0;

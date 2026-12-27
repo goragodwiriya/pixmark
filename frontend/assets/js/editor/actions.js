@@ -1,6 +1,7 @@
 // Things the panels, the library and the keyboard do to the document.
 
-import { doc, addLayer, setBase, getLayer, commit, patchLayer, setDev, selected, events } from './doc.js';
+import { doc, addLayer, setBase, getLayer, commit, patchLayer, setDev, selection, events } from './doc.js';
+import { union } from './arrange.js';
 import { loadImage } from './images.js';
 import { view } from './view.js';
 import { startEdit } from './text-edit.js';
@@ -288,7 +289,7 @@ export function resetImageRatio(id) {
 }
 
 /**
- * What "copy" takes: the crop frame while cropping, else the selected layer,
+ * What "copy" takes: the crop frame while cropping, else the selected layers,
  * else the whole picture.
  */
 export async function smartCopyCanvas() {
@@ -296,26 +297,26 @@ export async function smartCopyCanvas() {
     const c = view.crop;
     return renderPicture({ crop: { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) } });
   }
-  const l = selected();
-  if (l && l.type !== 'watermark') {
-    const b = bounds(l, doc.width, doc.height);
+  const layers = selection().filter((l) => l.type !== 'watermark' && !l.hidden);
+  if (layers.length) {
+    const b = union(layers.map((l) => bounds(l, doc.width, doc.height)));
     const pad = 2;
     const crop = {
       x: Math.floor(b.minX - pad), y: Math.floor(b.minY - pad),
       w: Math.ceil(b.maxX - b.minX + pad * 2), h: Math.ceil(b.maxY - b.minY + pad * 2),
     };
-    return renderLayerOnly(l, crop);
+    return renderLayersOnly(layers, crop);
   }
   return renderPicture();
 }
 
-async function renderLayerOnly(l, crop) {
+async function renderLayersOnly(layers, crop) {
   const { drawLayers } = await import('./render.js');
-  await loadImageIfAny(l);
+  await Promise.all(layers.map(loadImageIfAny));
   const out = makeCanvas(crop.w, crop.h);
   const ctx = out.getContext('2d');
   ctx.translate(-crop.x, -crop.y);
-  drawLayers(ctx, [l], { W: doc.width, H: doc.height, base: doc.base });
+  drawLayers(ctx, layers, { W: doc.width, H: doc.height, base: doc.base });
   return out;
 }
 

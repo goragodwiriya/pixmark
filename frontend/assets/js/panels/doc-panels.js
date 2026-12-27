@@ -7,9 +7,12 @@ import { t } from '../i18n.js';
 import { icon, toast, toastError, promptDialog } from '../ui.js';
 import { escapeHtml, formatBytes, debounce, splitExt, basename } from '../util.js';
 import {
-  doc, events, select, selected, commit, removeLayer, reorderLayer, undo, redo, canUndo, canRedo,
+  doc, select, selectMany, commit, undo, redo, canUndo, canRedo,
   resetAll, jumpTo, clearHistory, getLayer,
 } from '../editor/doc.js';
+import * as picked from '../editor/selection.js';
+import { toggled } from '../editor/arrange.js';
+import { arrangeHtml, arrangeAct, syncArrange } from './arrange-section.js';
 import { registerPanel, showPanel } from './rail.js';
 import { view } from '../editor/view.js';
 import { flattenAll, smartCopyCanvas } from '../editor/actions.js';
@@ -43,6 +46,7 @@ registerPanel({
   id: 'layers', icon: 'cursor', title: 'panel.layers', short: 'panel.layers_short', group: 'doc',
   build(el) {
     el.innerHTML = `
+      ${arrangeHtml()}
       <div class="panel">
         <h3>${icon('cursor')}${escapeHtml(t('panel.quick'))}</h3>
         <div class="btn-row">
@@ -66,12 +70,17 @@ registerPanel({
         <div class="keys">${[
           ['V', 'tool.select'], ['T', 'tool.text'], ['U', 'tool.shape'], ['A', 'tool.line'], ['N', 'tool.note'],
           ['B', 'tool.draw'], ['E', 'tool.erase'], ['I', 'tool.picker'], ['C', 'tool.crop'],
-          ['Ctrl+N', 'design.title'], ['Ctrl+Shift+S', 'project.save_as'], ['Ctrl+P', 'keys.print'], ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Del', 'props.delete'],
+          ['Ctrl+N', 'design.title'], ['Ctrl+Shift+S', 'project.save_as'], ['Ctrl+P', 'keys.print'], ['Ctrl+C', 'keys.copy'], ['Ctrl+V', 'keys.paste'], ['Ctrl+D', 'props.duplicate'], ['Ctrl+A', 'keys.all'], ['Shift', 'keys.many'], ['Ctrl+G', 'keys.group'], ['Del', 'props.delete'],
           ['+ − 0 1', 'keys.zoom'], ['G R M', 'keys.aids'], ['\\', 'keys.compare'],
         ].map(([k, l]) => `<kbd>${escapeHtml(k)}</kbd><span>${escapeHtml(t(l))}</span>`).join('')}</div>
       </div>`;
     const list = el.querySelector('[data-list]');
-    let dragId = null;
+    let dragIds = null;
+    // A row is a layer, or the heading of a group (data-group).
+    const rowLayers = (at) => {
+      const row = at.closest('.layer-item');
+      return doc.layers.filter((l) => (row?.dataset.group ? l.group === row.dataset.group : l.id === row?.dataset.id));
+    };
 
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-act]');
@@ -88,28 +97,25 @@ registerPanel({
             }
             case 'copy': await copyCanvas(await smartCopyCanvas()); break;
             case 'flatten': await flattenAll(); break;
-            case 'eye': {
-              const l = getLayer(b.dataset.id);
-              if (l) { l.hidden = !l.hidden; if (l.hidden && doc.selectedId === l.id) select(null); commit(l.hidden ? 'hide' : 'show'); }
-              break;
-            }
-            case 'lock': {
-              const l = getLayer(b.dataset.id);
-              if (l) { l.locked = !l.locked; commit('lock'); events.emit('select'); }
-              break;
-            }
-            case 'del': removeLayer(b.dataset.id); break;
+            case 'eye': picked.toggleFlag(rowLayers(b), 'hidden'); break;
+            case 'lock': picked.toggleFlag(rowLayers(b), 'locked'); break;
+            case 'del': picked.remove(rowLayers(b).map((l) => l.id)); break;
+            default: arrangeAct(b.dataset.act, b.dataset.arg);
           }
         } catch (err) { toastError(err); }
         return;
       }
-      const item = e.target.closest('[data-id]');
-      if (item) select(item.dataset.id);
+      const item = e.target.closest('.layer-item:not(.base)');
+      if (!item) return;
+      const ids = rowLayers(item).map((l) => l.id);
+      if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return ids.length > 1 ? selectMany(ids) : select(ids[0]);
+      const hit = getLayer(ids[0]);
+      if (hit) selectMany(toggled(doc.layers, doc.selectedIds, hit), { keepPanel: true });
     });
     list.addEventListener('dblclick', async (e) => {
       const item = e.target.closest('.layer-item');
       const l = item && getLayer(item.dataset.id);
-      if (!l) return;
+      if (!l || e.target.closest('button')) return;
       const name = await promptDialog(t('layers.rename'), layerName(l));
       if (name === null) return;
       l.name = name;
@@ -118,14 +124,14 @@ registerPanel({
     list.addEventListener('dragstart', (e) => {
       const item = e.target.closest('.layer-item');
       if (!item) return;
-      dragId = item.dataset.id;
+      dragIds = rowLayers(item).map((l) => l.id);
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', dragId);
+      e.dataTransfer.setData('text/plain', dragIds.join(' '));
     });
     list.addEventListener('dragover', (e) => {
-      if (!dragId) return;
+      if (!dragIds) return;
       e.preventDefault();
-      const item = e.target.closest('.layer-item');
+      const item = e.target.closest('.layer-item:not(.base)');
       list.querySelectorAll('.drop-above,.drop-below').forEach((x) => x.classList.remove('drop-above', 'drop-below'));
       if (item) {
         const r = item.getBoundingClientRect();
@@ -133,38 +139,51 @@ registerPanel({
       }
     });
     list.addEventListener('drop', (e) => {
-      if (!dragId) return;
+      if (!dragIds) return;
       e.preventDefault();
-      const item = e.target.closest('.layer-item');
+      const item = e.target.closest('.layer-item:not(.base)');
       const marker = list.querySelector('.drop-above,.drop-below');
-      if (item && item.dataset.id !== dragId) {
-        // The list shows the top layer first.
-        const target = doc.layers.findIndex((l) => l.id === item.dataset.id);
-        const from = doc.layers.findIndex((l) => l.id === dragId);
-        let to = marker?.classList.contains('drop-above') ? target + 1 : target;
-        if (from < to) to -= 1;
-        reorderLayer(dragId, to);
+      // The list shows the top layer first; just below a heading is the top of the group.
+      const over = item && rowLayers(item).filter((l) => !dragIds.includes(l.id)).at(-1);
+      if (over) {
+        const above = !!marker?.classList.contains('drop-above');
+        const heading = item.dataset.group;
+        picked.drop(dragIds, over.id, above || heading ? 'above' : 'below', heading ? (above ? '' : heading) : null);
       }
-      dragId = null;
+      dragIds = null;
       list.querySelectorAll('.drop-above,.drop-below').forEach((x) => x.classList.remove('drop-above', 'drop-below'));
     });
-    list.addEventListener('dragend', () => { dragId = null; });
+    list.addEventListener('dragend', () => { dragIds = null; });
+
+    const row = (attrs, cls, ic, name, layers) => {
+      const hidden = layers.every((l) => l.hidden), locked = layers.every((l) => l.locked);
+      const active = layers.every((l) => doc.selectedIds.includes(l.id));
+      return `
+        <div class="layer-item ${cls} ${active ? 'active' : ''} ${hidden ? 'is-hidden' : ''}" ${attrs} draggable="true">
+          ${icon(ic, 'icon-sm')}
+          <span class="name">${escapeHtml(name)}</span>
+          <button class="icon-btn small ${hidden ? 'on' : ''}" data-act="eye" title="${escapeHtml(t('layers.visible'))}">${icon(hidden ? 'eye-off' : 'eye', 'icon-sm')}</button>
+          <button class="icon-btn small ${locked ? 'on' : ''}" data-act="lock" title="${escapeHtml(t('layers.lock'))}">${icon(locked ? 'lock' : 'unlock', 'icon-sm')}</button>
+          <button class="icon-btn small" data-act="del" title="${escapeHtml(t('props.delete'))}">${icon('trash', 'icon-sm')}</button>
+        </div>`;
+    };
 
     return () => {
+      syncArrange(el);
       el.querySelector('[data-act="undo"]').disabled = !canUndo();
       el.querySelector('[data-act="redo"]').disabled = !canRedo();
       el.querySelectorAll('[data-act="reset"],[data-act="dup-image"],[data-act="copy"],[data-act="flatten"]').forEach((b) => { b.disabled = !doc.open; });
-      el.querySelector('[data-copy-label]').textContent = t(view.cropping ? 'quick.copy_crop' : selected() ? 'quick.copy_layer' : 'quick.copy_image');
+      el.querySelector('[data-copy-label]').textContent = t(view.cropping ? 'quick.copy_crop' : doc.selectedIds.length ? 'quick.copy_layer' : 'quick.copy_image');
       const layers = [...doc.layers].reverse();
       el.querySelector('[data-count]').textContent = layers.length || '';
-      list.innerHTML = (layers.length ? layers.map((l) => `
-        <div class="layer-item ${l.id === doc.selectedId ? 'active' : ''} ${l.hidden ? 'is-hidden' : ''}" data-id="${l.id}" draggable="true">
-          ${icon(TYPE_ICON[l.type] || 'layers', 'icon-sm')}
-          <span class="name">${escapeHtml(layerName(l))}</span>
-          <button class="icon-btn small ${l.hidden ? 'on' : ''}" data-act="eye" data-id="${l.id}" title="${escapeHtml(t('layers.visible'))}">${icon(l.hidden ? 'eye-off' : 'eye', 'icon-sm')}</button>
-          <button class="icon-btn small ${l.locked ? 'on' : ''}" data-act="lock" data-id="${l.id}" title="${escapeHtml(t('layers.lock'))}">${icon(l.locked ? 'lock' : 'unlock', 'icon-sm')}</button>
-          <button class="icon-btn small" data-act="del" data-id="${l.id}" title="${escapeHtml(t('props.delete'))}">${icon('trash', 'icon-sm')}</button>
-        </div>`).join('') : '')
+      let inGroup = null;
+      list.innerHTML = layers.map((l) => {
+        const heading = l.group && l.group !== inGroup;
+        inGroup = l.group || null;
+        const members = heading ? doc.layers.filter((x) => x.group === l.group) : [];
+        return (heading ? row(`data-group="${l.group}"`, 'group', 'group', t('layers.group', { n: members.length }), members) : '')
+          + row(`data-id="${l.id}"`, l.group ? 'in-group' : '', TYPE_ICON[l.type] || 'layers', layerName(l), [l]);
+      }).join('')
         + (doc.open ? `<div class="layer-item base" data-base>${icon('image', 'icon-sm')}<span class="name">${escapeHtml(t('layers.base'))} · ${doc.width} × ${doc.height}</span></div>` : `<p class="hint">${escapeHtml(t('props.nothing_open'))}</p>`);
     };
   },

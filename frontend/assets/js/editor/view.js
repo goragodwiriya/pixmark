@@ -9,16 +9,22 @@
 //   drag a side             stretch
 //   drag the round knob     rotate (Shift: 15° steps; sticks at 0/90/180)
 //   drag a line's end       move that end (Shift: 15° steps)
+//   Shift+click             add to the selection or take out of it
+//   Shift+drag              a frame that selects what it touches
 //   drag empty space        pan (also Space+drag, Ctrl+drag, middle button)
 //   wheel / pinch           zoom at the pointer
 //   double-click text       type into it; double-click empty picture: new text
+//   double-click a group    pick the layer inside it
+// Several layers (or a group) move, resize and rotate as one.
 // Other tools (tools.js) draw new shapes, lines, notes and strokes.
 
-import { doc, events, select, selected, commit, getLayer, addLayer, removeLayer, translateLayer } from './doc.js';
+import { doc, events, select, selected, selection, selectMany, commit, getLayer, addLayer, removeLayer, translateLayer } from './doc.js';
 import {
   DEG, rotate, layerSize, layerAt, bounds, corners, normaliseAngle, clearMetrics,
   pathFromPoints, toPathFrame, thin, lineLength,
 } from './geometry.js';
+import { clickTarget, inFrame, insideGroup, scaled, toggled, turned, union, withGroups } from './arrange.js';
+import { boxOf, movable, movableBox } from './selection.js';
 import { drawLayers, drawLayer } from './render.js';
 import { imageEvents } from './images.js';
 import { previewFor, previewEvents } from './preview.js';
@@ -323,6 +329,7 @@ function render() {
   if (v.compare) drawBadge();
   else if (v.crop) drawCrop();
   else drawSelection();
+  drawFrame();
   drawGuides();
   drawBrushCursor();
   drawLabel();
@@ -341,12 +348,26 @@ function drawSelection() {
   const ctx = v.ctx;
   const sel = selected();
   const W = doc.width, H = doc.height;
-  const hover = v.hoverId && v.hoverId !== doc.selectedId ? getLayer(v.hoverId) : null;
-  if (hover && tool() === 'select') {
-    polygon(corners(hover, W, H).map((p) => toScreen(p.x, p.y)));
+  const outline = (l) => {
+    if (l.hidden) return;
+    polygon(corners(l, W, H).map((p) => toScreen(p.x, p.y)));
     ctx.strokeStyle = 'rgba(79,140,255,.7)';
     ctx.lineWidth = 1;
     ctx.stroke();
+  };
+  const hover = tool() === 'select' && v.hoverId ? getLayer(v.hoverId) : null;
+  const near = v.drag?.type === 'frame' ? v.drag.ids : hover ? clickTarget(doc.layers, doc.selectedIds, hover) : [];
+  for (const l of doc.layers) if (near.includes(l.id) && !doc.selectedIds.includes(l.id)) outline(l);
+  if (doc.selectedIds.length > 1) {
+    selection().forEach(outline);
+    const box = groupBox();
+    if (!box) return;
+    polygon(corners(box).map((p) => toScreen(p.x, p.y)));
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (v.drag?.type !== 'move') drawHandles(box);
+    return;
   }
   if (!sel || sel.hidden) return;
   if (sel.type === 'line') {
@@ -367,6 +388,11 @@ function drawSelection() {
   }
   if (sel.locked || (v.drag && v.drag.type === 'move')) return;
   if (doc.editingId === sel.id) return;
+  drawHandles(sel);
+}
+
+function drawHandles(sel) {
+  const ctx = v.ctx;
   for (const h of handles(sel)) {
     if (h.kind === 'rotate') {
       ctx.beginPath();
@@ -407,6 +433,19 @@ function drawSelection() {
     ctx.stroke();
     ctx.restore();
   }
+}
+
+/** The frame being dragged to select what it touches. */
+function drawFrame() {
+  const d = v.drag;
+  if (d?.type !== 'frame' || !d.box) return;
+  const ctx = v.ctx;
+  const a = toScreen(d.box.minX, d.box.minY), b = toScreen(d.box.maxX, d.box.maxY);
+  ctx.fillStyle = 'rgba(79,140,255,.12)';
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 1;
+  ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  ctx.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x), Math.round(b.y - a.y));
 }
 
 function drawGuides() {
@@ -681,6 +720,20 @@ function drawNavigator(pv) {
 
 // ── handles ────────────────────────────────────────────────────────────────
 
+/** Several selected layers as one box layer of type 'frame'; it turns with them while they are turned. */
+function groupBox() {
+  if (v.drag?.type === 'rotate-all') return v.drag.box;
+  const b = doc.selectedIds.length > 1 ? movableBox() : null;
+  return b && { type: 'frame', cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2, w: b.maxX - b.minX, h: b.maxY - b.minY, rot: 0 };
+}
+
+/** What has handles on it now: the one selected layer, or the box around several. */
+function handled() {
+  const sel = selected();
+  if (sel) return sel.locked || sel.hidden ? null : sel;
+  return groupBox();
+}
+
 function handles(l) {
   if (l.type === 'watermark') return [];
   if (l.type === 'line') {
@@ -689,7 +742,7 @@ function handles(l) {
   }
   const { w, h } = layerSize(l);
   const out = [];
-  const defs = l.type === 'text'
+  const defs = l.type === 'text' || l.type === 'frame'
     ? [[-1, -1], [1, -1], [1, 1], [-1, 1]]
     : [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
   // Side handles of something small on screen only get in the way.
@@ -770,16 +823,21 @@ function onDown(e) {
       return;
   }
 
-  const sel = selected();
-  if (sel && !sel.locked && !sel.hidden) {
+  const sel = handled();
+  if (sel) {
     const h = handleAt(sel, s);
     if (h) return beginHandle(e, sel, h, p);
-    if (sel.type === 'watermark' && hitWatermark(sel, p)) return;
+    if (sel.type === 'watermark' && !e.shiftKey && hitWatermark(sel, p)) return;
   }
   const hit = layerAt(doc.layers, p.x, p.y, 3 / v.zoom);
+  if (e.shiftKey) {
+    capture(e, { type: 'frame', p0: p, hit, ids: [], box: null });
+    return;
+  }
   if (hit) {
-    select(hit.id);
-    if (!hit.locked) beginMove(e, hit, p);
+    // One of several: they move together; a click without moving picks it (onUp).
+    if (!doc.selectedIds.includes(hit.id)) selectMany(clickTarget(doc.layers, doc.selectedIds, hit));
+    beginMove(e, hit, p);
     return;
   }
   select(null);
@@ -826,20 +884,29 @@ function pinchMove() {
   changedView();
 }
 
-function beginMove(e, l, p) {
-  const b = bounds(l, doc.width, doc.height);
-  capture(e, {
-    type: 'move', id: l.id, p0: p, start: snapshotGeometry(l), b0: b,
-    last: { dx: 0, dy: 0 }, changed: false,
-  });
-  setCursor('move');
+/** Drag the selected layers; hit is the one under the pointer. */
+function beginMove(e, hit, p) {
+  const items = movable();
+  const held = items.includes(hit);
+  capture(e, { type: 'move', hit, p0: p, start: held ? starts(items) : [], b0: union(items.map(boxOf)), changed: false });
+  if (held) setCursor('move');
 }
 
-const snapshotGeometry = (l) => (l.type === 'line'
-  ? { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }
-  : { cx: l.cx, cy: l.cy });
+/** Layers and what they were when the drag began. */
+const starts = (layers) => layers.map((l) => ({ l, was: structuredClone(l) }));
 
 function beginHandle(e, l, h, p) {
+  if (l.type === 'frame') {
+    const drag = { start: starts(movable()), changed: false };
+    if (h.kind === 'rotate') {
+      capture(e, { ...drag, type: 'rotate-all', box: l, a0: Math.atan2(p.y - l.cy, p.x - l.cx) });
+      setCursor('grabbing');
+    } else {
+      capture(e, { ...drag, type: 'resize-all', w0: l.w, h0: l.h, sx: h.sx, sy: h.sy, anchor: { x: l.cx - (h.sx * l.w) / 2, y: l.cy - (h.sy * l.h) / 2 } });
+      setCursor(cursorFor(h, l));
+    }
+    return;
+  }
   if (h.kind === 'end') {
     capture(e, { type: 'end', id: l.id, end: h.end, changed: false });
     setCursor('crosshair');
@@ -1020,11 +1087,23 @@ function onMove(e) {
     return;
   }
 
+  if (d.type === 'frame') return frameMove(d, p);
+  if (d.start) {
+    // A click that trembles is not a move.
+    if (!d.changed && d.type === 'move' && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) * v.zoom < 3) return;
+    if (!d.start.length) return;
+    d.changed = true;
+    if (d.type === 'move') moveLayers(e, d, p);
+    else if (d.type === 'resize-all') resizeAll(d, p, s);
+    else rotateAll(e, d, p, s);
+    events.emit('change');
+    return;
+  }
+
   const l = getLayer(d.id);
   if (!l) return;
   d.changed = true;
   if (d.type === 'create') createMove(e, d, l, p, s);
-  else if (d.type === 'move') moveLayer(e, d, l, p);
   else if (d.type === 'resize') resizeLayer(e, d, l, p, s);
   else if (d.type === 'rotate') rotateLayer(e, d, l, p, s);
   else if (d.type === 'end') moveEnd(e, d, l, p, s);
@@ -1048,8 +1127,8 @@ function hover(s, p) {
     }
     return;
   }
-  const sel = selected();
-  if (sel && !sel.locked && !sel.hidden) {
+  const sel = handled();
+  if (sel) {
     const h = handleAt(sel, s);
     if (h) {
       setCursor(cursorFor(h, sel));
@@ -1065,16 +1144,54 @@ function hover(s, p) {
   }
 }
 
-function moveLayer(e, d, l, p) {
+function frameMove(d, p) {
+  if (!d.box && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) * v.zoom < 3) return;
+  d.box = { minX: Math.min(p.x, d.p0.x), minY: Math.min(p.y, d.p0.y), maxX: Math.max(p.x, d.p0.x), maxY: Math.max(p.y, d.p0.y) };
+  d.ids = withGroups(doc.layers, inFrame(doc.layers, d.box, boxOf));
+  requestRender();
+}
+
+/** A click with Shift adds or takes out the layer; a frame adds what it touched. */
+function finishFrame(d) {
+  if (d.box) selectMany(d.ids.length ? withGroups(doc.layers, [...doc.selectedIds, ...d.ids]) : doc.selectedIds);
+  else if (d.hit) selectMany(toggled(doc.layers, doc.selectedIds, d.hit));
+}
+
+/** Grow or shrink the selected layers together, keeping their shape. */
+function resizeAll(d, p, s) {
+  const dx = d.sx * d.w0, dy = d.sy * d.h0;
+  let k = ((p.x - d.anchor.x) * dx + (p.y - d.anchor.y) * dy) / (dx * dx + dy * dy);
+  k = Math.max(k, 6 / Math.max(d.w0, d.h0), ...d.start.map(({ was }) => (was.type === 'text' ? Math.min(1, 4 / was.size) : 0)));
+  for (const { l, was } of d.start) Object.assign(l, scaled(was, k, k, d.anchor.x, d.anchor.y));
+  v.label = { x: s.x, y: s.y, text: `${Math.round(d.w0 * k)} × ${Math.round(d.h0 * k)}` };
+}
+
+function rotateAll(e, d, p, s) {
+  const { cx, cy } = d.box;
+  const r = steadyAngle((Math.atan2(p.y - cy, p.x - cx) - d.a0) / DEG, e.shiftKey);
+  for (const { l, was } of d.start) Object.assign(l, turned(was, r, cx, cy));
+  d.box = { ...d.box, rot: r };
+  v.label = { x: s.x, y: s.y, text: `${Math.round(normaliseAngle(r))}°` };
+}
+
+/** An angle in 15° steps, or else stuck to the quarter turns when close. */
+function steadyAngle(r, steps) {
+  if (steps) return Math.round(r / 15) * 15;
+  const near = Math.round(r / 90) * 90;
+  return Math.abs(r - near) < 3 ? near : r;
+}
+
+function moveLayers(e, d, p) {
   let dx = p.x - d.p0.x;
   let dy = p.y - d.p0.y;
   v.guides = [];
-  if (!e.altKey && l.type !== 'watermark') {
+  if (!e.altKey) {
+    const moving = new Set(d.start.map(({ l }) => l));
     const tol = SNAP_PX / v.zoom;
     const xs = [0, doc.width / 2, doc.width];
     const ys = [0, doc.height / 2, doc.height];
     for (const o of doc.layers) {
-      if (o.id === l.id || o.hidden || o.type === 'watermark') continue;
+      if (moving.has(o) || o.hidden || o.type === 'watermark') continue;
       const b = bounds(o);
       xs.push(b.minX, (b.minX + b.maxX) / 2, b.maxX);
       ys.push(b.minY, (b.minY + b.maxY) / 2, b.maxY);
@@ -1095,8 +1212,11 @@ function moveLayer(e, d, l, p) {
     if (bx) { dx += bx.delta; v.guides.push({ x: bx.t }); }
     if (by) { dy += by.delta; v.guides.push({ y: by.t }); }
   }
-  Object.assign(l, d.start);
-  translateLayer(l, dx, dy);
+  for (const { l, was } of d.start) {
+    if (l.type === 'line') Object.assign(l, { x1: was.x1, y1: was.y1, x2: was.x2, y2: was.y2 });
+    else Object.assign(l, { cx: was.cx, cy: was.cy });
+    translateLayer(l, dx, dy);
+  }
 }
 
 /** Corners keep the shape for pictures and strokes (Shift frees it); shapes the other way round. */
@@ -1139,13 +1259,7 @@ function resizeLayer(e, d, l, p, s) {
 
 function rotateLayer(e, d, l, p, s) {
   const a = Math.atan2(p.y - l.cy, p.x - l.cx);
-  let r = d.r0 + (a - d.a0) / DEG;
-  if (e.shiftKey) r = Math.round(r / 15) * 15;
-  else {
-    const near = Math.round(r / 90) * 90;
-    if (Math.abs(r - near) < 3) r = near;
-  }
-  l.rot = normaliseAngle(r);
+  l.rot = normaliseAngle(steadyAngle(d.r0 + (a - d.a0) / DEG, e.shiftKey));
   v.label = { x: s.x, y: s.y, text: `${Math.round(l.rot)}°` };
 }
 
@@ -1173,7 +1287,9 @@ function onUp(e) {
   if (d.type === 'create') finishCreate(d);
   else if (d.type === 'draw') finishDraw(d);
   else if (d.type === 'erase') { if (d.changed) commit('erase'); }
-  else if (d.changed && ['move', 'resize', 'rotate', 'end'].includes(d.type)) commit(d.type);
+  else if (d.type === 'frame') finishFrame(d);
+  else if (d.type === 'move' && !d.changed) selectMany(clickTarget(doc.layers, doc.selectedIds, d.hit));
+  else if (d.changed && ['move', 'resize', 'rotate', 'end', 'resize-all', 'rotate-all'].includes(d.type)) commit(d.type.replace('-all', ''));
   if (d.type.startsWith('crop')) viewEvents.emit('crop', true);
   const s = screenPoint(e);
   hover(s, toWorld(s.x, s.y));
@@ -1190,6 +1306,8 @@ function onDoubleClick(e) {
     return;
   }
   if (hit) {
+    // The first double-click on a group goes into it.
+    if (hit.group && insideGroup(doc.layers, doc.selectedIds) !== hit.group) { select(hit.id); return; }
     viewEvents.emit('dblclick-layer', hit);
     return;
   }

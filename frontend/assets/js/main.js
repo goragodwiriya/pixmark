@@ -6,12 +6,13 @@ import { $, $$, toast, toastError, modal } from './ui.js';
 import { blobToDataURL, escapeHtml, isProjectFile } from './util.js';
 import { loadFonts, loadUsedGoogleFonts, setFontGroupLabels } from './fonts.js';
 import {
-  doc, events, isDirty, undo, redo, canUndo, canRedo, selected, removeLayer, duplicateLayer, moveLayer, select, commit,
-  translateLayer, closeDoc,
+  doc, events, isDirty, undo, redo, canUndo, canRedo, selected, select, commit,
+  closeDoc,
 } from './editor/doc.js';
 import { view, viewEvents } from './editor/view.js';
 import { tool, setTool, toolEvents, settings, setSetting } from './editor/tools.js';
 import { initTextEditor, isEditing, commitEdit, startEdit } from './editor/text-edit.js';
+import * as picked from './editor/selection.js';
 import { addText, addDate, placeImage, rotateBase, applyCrop, smartCopyCanvas } from './editor/actions.js';
 import {
   openPath, openBlob, openDialog, pickImages, openUrl, pastePicture, pasteFromClipboard, confirmDiscard,
@@ -110,18 +111,6 @@ function wirePaste() {
 
 // ── keyboard ───────────────────────────────────────────────────────────────
 
-const nudge = (() => {
-  let timer = 0;
-  return (dx, dy) => {
-    const l = selected();
-    if (!l || l.locked || l.type === 'watermark') return;
-    translateLayer(l, dx, dy);
-    events.emit('change', l);
-    clearTimeout(timer);
-    timer = setTimeout(() => commit('nudge'), 500);
-  };
-})();
-
 // The side panel each tool-strip button brings up.
 const TOOL_PANELS = {
   select: 'layers', text: 'text', shape: 'shapes', line: 'lines', note: 'annotate', draw: 'draw', erase: 'draw', picker: 'draw',
@@ -173,7 +162,10 @@ function wireKeyboard() {
       if (e.key === 'Escape') { e.preventDefault(); view.cancelCrop(); return; }
     }
     const l = selected();
-    if (mod && key === 'd' && l) { e.preventDefault(); duplicateLayer(l.id); return; }
+    const any = doc.selectedIds.length > 0;
+    if (mod && key === 'd' && any) { e.preventDefault(); picked.duplicate(); return; }
+    if (mod && key === 'a') { e.preventDefault(); if (!view.cropping) { setTool('select'); picked.selectAll(); } return; }
+    if (mod && key === 'g') { e.preventDefault(); if (e.shiftKey) picked.ungroup(); else picked.group(); return; }
     if (mod && key === '0') { e.preventDefault(); view.fit(); return; }
     if (mod && (key === '=' || key === '+')) { e.preventDefault(); view.zoomBy(1.25); return; }
     if (mod && key === '-') { e.preventDefault(); view.zoomBy(0.8); return; }
@@ -182,24 +174,24 @@ function wireKeyboard() {
     switch (e.key) {
       case 'Delete':
       case 'Backspace':
-        if (l) { e.preventDefault(); removeLayer(l.id); }
+        if (any) { e.preventDefault(); picked.remove(); }
         return;
       case 'Escape':
         if (tool() !== 'select') setTool('select');
-        else if (l) select(null);
+        else picked.stepOut();
         return;
       case 'Enter':
         if (l && l.type === 'text') { e.preventDefault(); startEdit(l.id); }
         return;
       case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown': {
-        if (!l) return;
+        if (!any) return;
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
-        nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
+        picked.nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
         return;
       }
-      case ']': if (l) moveLayer(l.id, 'up'); return;
-      case '[': if (l) moveLayer(l.id, 'down'); return;
+      case ']': picked.order('up'); return;
+      case '[': picked.order('down'); return;
       case '+': case '=': view.zoomBy(1.25); return;
       case '-': view.zoomBy(0.8); return;
       case '0': view.fit(); return;
@@ -370,6 +362,7 @@ function hint() {
     const tl = tool();
     if (view.cropping) key = 'hint.crop';
     else if (tl !== 'select') key = `hint.tool_${tl}`;
+    else if (doc.selectedIds.length > 1) key = 'hint.many';
     else key = !l ? 'hint.doc' : l.type === 'text' ? 'hint.text' : l.type === 'line' ? 'hint.line' : 'hint.image';
     if (isEditing()) key = 'hint.typing';
   }

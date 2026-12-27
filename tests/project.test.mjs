@@ -53,6 +53,14 @@ test('notes stay connected under their new ids', () => {
   assert.equal(d.layers[1].connect, null);
 });
 
+test('groups come back under new marks; anything else is no group', () => {
+  const shape = (id, group) => ({ id, type: 'shape', cx: 1, cy: 1, w: 2, h: 2, ...(group === undefined ? {} : { group }) });
+  const d = read({ layers: [shape('a', 'g'), shape('b', 'g'), shape('c', 'alone'), shape('d', 7), shape('e', '"><img>'), shape('f')] });
+  const marks = d.layers.map((l) => l.group);
+  assert.ok(marks[0] && marks[0] === marks[1] && marks[0] !== 'g');
+  assert.deepEqual(marks.slice(2), [undefined, undefined, undefined, undefined]);
+});
+
 test('damaged and newer files are refused', () => {
   for (const bad of [{ format: 'x' }, { layers: {} }, { width: 0 }, { width: 1.5 }, { width: 1e6, height: 1e6 }, { base: 'images/9.png' }]) {
     assert.throws(() => read(bad), { message: 'err.project' });

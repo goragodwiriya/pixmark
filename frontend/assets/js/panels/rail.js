@@ -1,5 +1,6 @@
 // The right-hand side: a rail of panel buttons and the panel shown beside it.
-// Selecting a layer brings up the panel for its kind; picking a drawing tool
+// Selecting a layer brings up the panel for its kind, selecting several the
+// layers panel (where they are arranged); picking a drawing tool
 // brings up that tool's panel.
 
 import { t } from '../i18n.js';
@@ -48,7 +49,9 @@ export function initRail(railEl, hostEl, order = []) {
     if (b) showPanel(b.dataset.panel, { user: true });
   });
 
-  events.on('select', () => {
+  events.on('select', ({ keepPanel } = {}) => {
+    if (keepPanel) return;
+    if (doc.selectedIds.length > 1) { showPanel('layers'); return; }
     const l = selected();
     if (!l) return;
     const p = panels.find((x) => x.forLayer === l.type);
