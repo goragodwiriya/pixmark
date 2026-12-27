@@ -18,6 +18,7 @@ import { SHAPE_KINDS, MASKS, NOTE_COLORS } from '../editor/render.js';
 import { ART_KINDS, artSvg, isArt } from '../editor/art.js';
 import { ensureFont, fontOptionsHtml, loadGoogleFont, GOOGLE_FONTS } from '../fonts.js';
 import { openSignatureDialog } from '../dialogs/signature.js';
+import { openSketchDialog } from '../dialogs/sketch.js';
 import { pickImages, pickForSlot } from '../editor/open.js';
 import { runPlugin } from '../editor/plugins.js';
 import { promptDialog } from '../ui.js';
@@ -185,6 +186,7 @@ registerPanel({
           { act: 'flip-x', icon: 'flip', text: 'crop.flip_h' },
           { act: 'flip-y', icon: 'flip-v', text: 'crop.flip_v' },
         ], when: isPicture },
+        { type: 'buttons', items: [{ act: 'sketch', icon: 'pen', text: 'sketch.open' }], when: isPicture },
         { type: 'buttons', items: [{ act: 'ratio', text: 'props.ratio' }], when: () => isPicture() && !isSlot() },
       ],
     },
@@ -221,6 +223,7 @@ registerPanel({
         case 'flip-y': if (l) { l.flipY = !l.flipY; commit('flip'); } return;
         case 'ratio': if (l) resetImageRatio(l.id); return;
         case 'clean': if (l) openSignatureDialog(l.id); return;
+        case 'sketch': await openSketchDialog(); return;
       }
       await layerAct(act);
     } catch (err) { toastError(err); }

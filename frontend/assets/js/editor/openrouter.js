@@ -13,9 +13,10 @@
 import { app, call } from '../api.js';
 import { t } from '../i18n.js';
 import { $, icon, modal, toast, promptDialog } from '../ui.js';
-import { base64ToBlob, canvasToBlob, escapeHtml } from '../util.js';
-import { doc, addLayer, commit, events, getLayer, selected } from './doc.js';
-import { blobSrc, loadImage as loadLayerImage, releaseBlobs } from './images.js';
+import { base64ToBlob, escapeHtml } from '../util.js';
+import { doc, addLayer, selected } from './doc.js';
+import { blobSrc } from './images.js';
+import { blankPage, layerCanvas, onWhite, pictureLayer, replaceLayerPicture, seeThrough, sendScale } from './picture.js';
 import { renderPicture } from './preview.js';
 import { makeCanvas } from './develop.js';
 import { fillSlot, newTextLayer, placeImage } from './actions.js';
@@ -188,12 +189,6 @@ async function imageModel(id) {
   }
 }
 
-/** Smaller for sending: at most 2048 px on the long side, at least 256 on the short one. */
-function sendScale(w, h, { minEdge = 256, maxLong = 2048 } = {}) {
-  const scale = Math.min(1, maxLong / Math.max(w, h));
-  return Math.min(w, h) * scale < minEdge ? minEdge / Math.min(w, h) : scale;
-}
-
 function encoded(canvas, mime) {
   const url = canvas.toDataURL(mime, 0.92);
   return { image: url.slice(url.indexOf(',') + 1), mime: url.slice(5, url.indexOf(';')) };
@@ -203,53 +198,6 @@ function encoded(canvas, mime) {
 async function pictureData(mime = 'image/jpeg') {
   const scale = sendScale(doc.width, doc.height);
   return encoded(await renderPicture({ scale, layers: [], background: mime === 'image/jpeg' ? '#ffffff' : null }), mime);
-}
-
-/** Is anything see-through (half) or everything ('all')? '' when it is solid. */
-function seeThrough(pic, w, h) {
-  const c = makeCanvas(64, 64), ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(pic, 0, 0, w, h, 0, 0, 64, 64);
-  const d = ctx.getImageData(0, 0, 64, 64).data;
-  let clear = 0, some = 0;
-  for (let i = 3; i < d.length; i += 4) { if (d[i] < 250) some++; if (!d[i]) clear++; }
-  return clear === 64 * 64 ? 'all' : some ? 'half' : '';
-}
-
-/** A design's own page is empty: there is no picture in it to work on. */
-const blankPage = () => seeThrough(doc.base, doc.width, doc.height) === 'all';
-
-const turned = (canvas, l) => {
-  if (!l.flipX && !l.flipY) return canvas;
-  const out = makeCanvas(canvas.width, canvas.height), ctx = out.getContext('2d');
-  ctx.translate(l.flipX ? out.width : 0, l.flipY ? out.height : 0);
-  ctx.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
-  ctx.drawImage(canvas, 0, 0);
-  return out;
-};
-
-/** The whole picture of a layer, the way round it is seen ("the man on the left"). */
-async function layerCanvas(l) {
-  const img = await loadLayerImage(l.src, l.v);
-  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = sendScale(w, h);
-  const c = makeCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
-  const ctx = c.getContext('2d');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  return turned(c, l);
-}
-
-function onWhite(canvas) {
-  const out = makeCanvas(canvas.width, canvas.height), ctx = out.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(canvas, 0, 0);
-  return out;
-}
-
-/** The selected picture layer that has a picture, or null: then the open picture is worked on. */
-export function pictureLayer() {
-  const l = selected();
-  return l?.type === 'image' && l.src ? l : null;
 }
 
 function loadImage(src) {
@@ -270,24 +218,6 @@ function toPictureSize(img, W, H) {
   const w = img.naturalWidth * k, h = img.naturalHeight * k;
   ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   return out;
-}
-
-/** Put a changed picture in the place of a layer's own. False when the layer is gone or has another picture by now. */
-async function replaceLayerPicture(id, before, canvas, label, { cutout = false } = {}) {
-  const l0 = getLayer(id);
-  if (!l0) return false;
-  const pic = turned(canvas, l0);
-  const png = cutout || !!seeThrough(pic, pic.width, pic.height);
-  const src = blobSrc(await canvasToBlob(pic, png ? 'image/png' : 'image/jpeg', 0.95));
-  await loadLayerImage(src);
-  const l = getLayer(id);
-  if (!l || l.src !== before) { releaseBlobs([src]); return false; }
-  Object.assign(l, { src, v: 0, natW: pic.width, natH: pic.height });
-  // "Multiply" was there to drop white paper; on a cut-out it would only darken.
-  if (cutout && l.blend === 'multiply') l.blend = 'normal';
-  commit(label);
-  events.emit('select');
-  return true;
 }
 
 /** A toast that counts the seconds while a request runs. */
@@ -329,6 +259,10 @@ const TASKS = [
   {
     id: 'object', icon: 'eraser', ask: 'ai.or.ask_object',
     prompt: (what) => `Remove ${what} from the image and fill the area naturally so it looks as if it was never there. ${KEEP}`,
+  },
+  {
+    id: 'lineart', icon: 'pen',
+    prompt: () => 'Redraw this picture as a clean hand-drawn line drawing: confident black ink lines on a plain pure white background, with outlines and only the lines that matter inside. No colour, no grey, no shading, no paper texture, no frame, no added text. Keep the composition, framing, poses, faces and likeness the same.',
   },
   {
     id: 'or-edit', icon: 'pen', ask: 'ai.or.ask_edit',

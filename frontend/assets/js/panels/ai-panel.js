@@ -1,6 +1,6 @@
 // "AI" tools. The ones built in work on this computer with no model and no
 // network: automatic enhance, 2× upscale, removing a white background, a
-// scanned-document look. Heavier tools (cutting out a person, colourising,
+// scanned-document look, a line drawing. Heavier tools (cutting out a person, colourising,
 // face retouch...) go through OpenRouter (editor/openrouter.js) with the
 // user's own key, or come as plugins the user adds (editor/plugins.js).
 
@@ -12,14 +12,17 @@ import { doc, setDev, commit, selected, setBase } from '../editor/doc.js';
 import { autoAdjust, makeCanvas } from '../editor/develop.js';
 import { resizeBase } from '../editor/actions.js';
 import { listPlugins, runPlugin, pluginEvents } from '../editor/plugins.js';
-import { GROUP as OR_GROUP, orStatus, orReady, openSettings, pictureLayer } from '../editor/openrouter.js';
+import { GROUP as OR_GROUP, orStatus, orReady, openSettings } from '../editor/openrouter.js';
+import { pictureLayer } from '../editor/picture.js';
 import { openSignatureDialog } from '../dialogs/signature.js';
+import { openSketchDialog } from '../dialogs/sketch.js';
 
 const BUILT_IN = [
   { id: 'enhance', icon: 'sparkle', run: autoEnhance },
   { id: 'upscale', icon: 'fit', run: upscale },
   { id: 'white', icon: 'droplet', run: removeWhite },
   { id: 'scan', icon: 'file', run: scanLook },
+  { id: 'sketch', icon: 'pen', run: openSketchDialog },
   { id: 'signature', icon: 'pen', run: cleanSignature },
 ];
 

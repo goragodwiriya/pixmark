@@ -16,6 +16,7 @@ import {
 } from '../editor/pixels.js';
 import { perspectiveDialog } from '../dialogs/perspective.js';
 import { copyCanvas } from '../dialogs/save.js';
+import { openSketchDialog } from '../dialogs/sketch.js';
 
 // ── crop and turn ─────────────────────────────────────────────────────
 
@@ -399,7 +400,14 @@ registerPanel({
         { type: 'hint', text: 'fx.hint' },
       ],
     },
+    {
+      title: 'sketch.title', icon: 'pen', fields: [
+        { type: 'hint', text: 'sketch.hint' },
+        { type: 'buttons', items: [{ act: 'sketch', text: 'sketch.open', icon: 'pen' }] },
+      ],
+    },
   ], fxSource, (act) => {
+    if (act === 'sketch') { openSketchDialog().catch(toastError); return; }
     if (act !== 'reset' || !doc.open) return;
     setDev((d) => { d.effects = { ...DEFAULT_EFFECTS }; d.adjust.blur = 0; });
     commit('reset effects');

@@ -282,6 +282,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   background: repeating-conic-gradient(#d9dce1 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 .preview-box canvas { max-width: 100%; max-height: 330px; }
 .sig-grid { display: grid; grid-template-columns: 1fr 230px; gap: 16px; }
+.sketch-dlg { grid-template-columns: 1fr 300px; }
+.sketch-dlg .preview-box { max-height: 460px; }
+.sketch-dlg .preview-box canvas { max-height: 450px; }
 
 .toasts { position: fixed; right: 16px; bottom: 40px; z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .toast { display: flex; align-items: center; gap: 10px; max-width: 420px; padding: 9px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13.5px; animation: toast-in .16s ease-out; }
